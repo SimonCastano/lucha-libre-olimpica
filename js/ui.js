@@ -28,7 +28,7 @@ G.PLAYER_LOOK = { suit: RED, skin: 0xb9805a, hair: 0x14100c, build: 1.02 };
 G.P2_LOOK = { suit: BLUE, skin: 0xe0ac85, hair: 0x3b2414, build: 1.02 };
 
 /* ---------- Guardado ---------- */
-UI.save = { ladder: 0, opts: { music: 55, sfx: 85, period: 120, cam: 'auto', q: 'high' } };
+UI.save = { ladder: 0, opts: { music: 55, sfx: 85, period: 120, cam: 'auto', q: G.touch ? 'low' : 'high' } };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) { UI.save.ladder = s.lad13 | 0; Object.assign(UI.save.opts, s.opts || {}); } } catch (e) { /* sin almacenamiento */ }
 UI.persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ lad13: UI.save.ladder, opts: UI.save.opts })); } catch (e) { /* ignorado */ } };
 
@@ -42,10 +42,16 @@ UI.show = function (name) {
     if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
   }
   UI.current = name;
+  if (G.touchUI) G.touchUI.show(!name && G.inMatch);
 };
-UI.hud = on => $('hud').classList.toggle('hidden', !on);
+UI.hud = on => { $('hud').classList.toggle('hidden', !on); if (G.touchUI) G.touchUI.show(on && !UI.current); };
 
 UI.init = function () {
+  if (G.touch) {
+    // En pantalla táctil no hay modo de 2 jugadores (un solo teléfono)
+    const duo = document.querySelector('[data-go=duo]'); if (duo) duo.remove();
+    const foot = document.querySelector('#menu .foot'); if (foot) foot.textContent = 'Arrastra en la parte de arriba de la pantalla para girar la cámara.';
+  }
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { G.audio.click(); go(b.dataset.go); }));
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { G.audio.click(); UI.show(backTo); if (backTo === 'pause') renderControls(); }));
   $('ladderGo').addEventListener('click', () => { G.audio.click(); startLadder(); });
@@ -149,7 +155,17 @@ function renderControls() {
     ['Finta · <i>en agarre:</i> suplex · <i>contra:</i> uchimata / suplex de espaldas', kb(s.a3)],
     ['Sprawl / bloquear / escapar', kb(s.def)]
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
-  $('ctlBody').innerHTML = `
+  const touchRows = G.touch ? `<div><h3>Pantalla táctil</h3><table>
+      <tr><td>Moverse / empujar</td><td>Joystick: toca y arrastra en la mitad izquierda</td></tr>
+      <tr><td>Doble pierna · <i>en agarre:</i> brazo</td><td><kbd>A</kbd></td></tr>
+      <tr><td>Pierna simple · <i>en agarre:</i> cadera</td><td><kbd>B</kbd></td></tr>
+      <tr><td>Finta · <i>en agarre:</i> suplex · <i>contra:</i> uchimata / suplex de espaldas</td><td><kbd>C</kbd></td></tr>
+      <tr><td>Agarre · <i>en agarre:</i> mejorar el agarre</td><td><kbd>Agarre</kbd></td></tr>
+      <tr><td>Sprawl / bloquear / escapar</td><td><kbd>Def</kbd></td></tr>
+      <tr><td>Cada botón muestra lo que hace en ese momento</td><td></td></tr>
+      <tr><td>Pausa y cámara</td><td>botones de arriba a la izquierda</td></tr>
+      <tr><td>Girar la cámara</td><td>arrastra en la parte de arriba</td></tr></table></div>` : '';
+  $('ctlBody').innerHTML = touchRows + (G.touch ? '' : `
     <div><h3>1 jugador</h3><table>${rows(S.solo)}</table></div>
     <div><h3>2 jugadores · Rojo</h3><table>${rows(S.p1)}</table></div>
     <div><h3>2 jugadores · Azul</h3><table>${rows(S.p2)}</table></div>
@@ -160,7 +176,7 @@ function renderControls() {
       <tr><td>Agarre</td><td><kbd>LB</kbd> <kbd>RB</kbd></td></tr>
       <tr><td>Finta / suplex</td><td><kbd>Y</kbd></td></tr>
       <tr><td>Sprawl / bloquear</td><td><kbd>B</kbd></td></tr>
-      <tr><td>Pausa</td><td><kbd>Start</kbd></td></tr></table></div>
+      <tr><td>Pausa</td><td><kbd>Start</kbd></td></tr></table></div>`) + `
     <div><h3>En el suelo</h3><table>
       <tr><td>Arriba: giro de cintura (mantén una dirección para elegir el lado)</td><td>doble pierna + dirección</td></tr>
       <tr><td>Arriba: barrida de tobillos</td><td>pierna simple</td></tr>
@@ -176,11 +192,11 @@ function renderControls() {
       <tr><td>Tras tu sprawl (front headlock): cocodrilo / corbata al lado (+2)</td><td>finta + dirección</td></tr>
       <tr><td>Derribo desde lejos: hay forcejeo, tiempo extra para defender</td><td></td></tr>
       <tr><td>Retroceder sin atacar: aviso y luego periodo de actividad (30 s)</td><td></td></tr></table></div>
-    <div><h3>Cámara y partida</h3><table>
+    ` + (G.touch ? '' : `<div><h3>Cámara y partida</h3><table>
       <tr><td>Cambiar plano</td><td><kbd>C</kbd></td></tr>
       <tr><td>Girar la cámara</td><td><kbd>Q</kbd> <kbd>E</kbd> o arrastrar con el ratón</td></tr>
       <tr><td>Zoom</td><td>Rueda del ratón</td></tr>
-      <tr><td>Pausa</td><td><kbd>Esc</kbd> <kbd>P</kbd></td></tr></table></div>`;
+      <tr><td>Pausa</td><td><kbd>Esc</kbd> <kbd>P</kbd></td></tr></table></div>`);
 }
 UI.openControlsFromPause = renderControls;
 
@@ -212,12 +228,12 @@ UI.setupHud = function (m) {
   $('tip').classList.toggle('hidden', m.mode !== 'train');
   UI.lastHint = ['', ''];
   UI.tipIdx = -1; UI.tipT = 0;
-  $('cam').textContent = 'Cámara: ' + G.camModeName() + ' (C)';
+  UI.camLabel();
 };
-UI.camLabel = () => { $('cam').textContent = 'Cámara: ' + G.camModeName() + ' (C)'; };
+UI.camLabel = () => { $('cam').textContent = 'Cámara: ' + G.camModeName() + (G.touch ? '' : ' (C)'); };
 
 const TIPS = s => [
-  `Muévete con ${G.keyName(s.up[0])}${G.keyName(s.left[0])}${G.keyName(s.down[0])}${G.keyName(s.right[0])}. La cámara te deja a la izquierda: derecha es hacia el rival.`,
+  `Muévete con ${G.touch ? 'el joystick (toca y arrastra a la izquierda)' : G.keyName(s.up[0]) + G.keyName(s.left[0]) + G.keyName(s.down[0]) + G.keyName(s.right[0])}. La cámara te deja a la izquierda: derecha es hacia el rival.`,
   `${G.keyName(s.a1[0])}: derribo a doble pierna. Funciona entre 1 y 1,8 m del rival.`,
   `${G.keyName(s.a2[0])}: pierna simple, más corta y rápida. Más difícil de frenar.`,
   `${G.keyName(s.def[0])} justo cuando el rival se lanza = sprawl. Después ${G.keyName(s.a1[0])} para pasar a su espalda (+2) o ${G.keyName(s.a3[0])} + dirección para el cocodrilo (+2).`,
@@ -236,7 +252,7 @@ function hintsFor(m, i) {
   const f = m.f[i], o = m.f[1 - i], it = m.inter, c = f.ctrl;
   if (!c.human || m.phase !== 'live') return null;
   const K = b => c.label(b);
-  const mv = c.scheme === 'p2' ? '←↑↓→' : 'WASD';
+  const mv = c.scheme === 'p2' ? '←↑↓→' : G.touch ? 'Joystick' : 'WASD';
   if (!it) {
     if (o.st === 'whiff') return [[K('a1'), '¡Pasar a la espalda!', 1, 'a1']];
     return [[mv, 'Moverse', 1, 'mv'], [K('a1'), 'Doble pierna', 1, 'a1'], [K('a2'), 'Pierna simple', 1, 'a2'], [K('grab'), 'Agarre', 1, 'grab'], [K('a3'), 'Finta', 1, 'a3'], [K('def'), 'Sprawl', 1, 'def']];
@@ -358,8 +374,8 @@ UI.update = function (m, dt) {
     pb.querySelector('small').textContent = human ? `¡Machaca ${it.bot.ctrl.label('def')} para puentear!` : 'Mantén el control del tocado';
   } else pb.classList.add('hidden');
   // ayudas
-  UI.lastHint[0] = renderHint($('hintL'), hintsFor(m, 0), UI.lastHint[0]);
-  flashHint($('hintL'), m.f[0].ctrl);
+  if (G.touchUI) G.touchUI.update(hintsFor(m, 0));
+  else { UI.lastHint[0] = renderHint($('hintL'), hintsFor(m, 0), UI.lastHint[0]); flashHint($('hintL'), m.f[0].ctrl); }
   if (m.mode === 'duo') { UI.lastHint[1] = renderHint($('hintR'), hintsFor(m, 1), UI.lastHint[1]); flashHint($('hintR'), m.f[1].ctrl); }
   statusBox(m);
   // consejos de entrenamiento

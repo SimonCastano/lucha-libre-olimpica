@@ -1,0 +1,62 @@
+plugins { id 'com.android.application' }
+
+// El juego es la misma web: se copia a los assets en cada compilación
+def webOut = layout.buildDirectory.dir("generated/webassets")
+tasks.register('copyWeb', Copy) {
+    from(rootProject.file('..')) {
+        include 'index.html', 'js/**'
+        exclude 'js/dev*'
+    }
+    into webOut.map { it.dir('www') }
+    filteringCharset = 'UTF-8'
+    filesMatching('index.html') {
+        // sin ?v= (los assets no admiten parámetros) y Three.js local si existe, si no desde internet
+        filter { String line ->
+            line = line.replaceAll(/\.js\?v=\d+"/, '.js"')
+            if (line.contains('cdn.jsdelivr.net/npm/three@')) {
+                line = '<script src="js/three.min.js"></script>\n' +
+                       '<script>window.THREE||document.write(\'<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\\/script>\')</script>'
+            }
+            line
+        }
+    }
+}
+
+def ksFile = rootProject.file('keystore/release.properties')
+def ks = new Properties()
+if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+
+android {
+    namespace 'com.simoncastano.luchaolimpica'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.simoncastano.luchaolimpica'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        release {
+            if (ksFile.exists()) {
+                storeFile rootProject.file('keystore/' + ks['storeFile'])
+                storePassword ks['storePassword']
+                keyAlias ks['keyAlias']
+                keyPassword ks['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ksFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    sourceSets { main { assets.srcDirs += webOut } }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+tasks.named('preBuild') { dependsOn 'copyWeb' }

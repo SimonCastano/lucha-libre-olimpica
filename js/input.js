@@ -71,6 +71,8 @@ class HumanCtrl {
       o.h[b] = down(s[b]);
       if (firstTick && hit(s[b])) o.p[b] = true;
     }
+    // joystick táctil (analógico)
+    if (IN.stick && (IN.stick.x || IN.stick.y)) { ix = IN.stick.x; iy = IN.stick.y; }
     const pad = this.pad != null ? IN.pads[this.pad] : null;
     if (pad) {
       const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0;
@@ -96,7 +98,7 @@ class HumanCtrl {
   }
   // Etiquetas para las ayudas en pantalla
   label(b) {
-    const k = KEYNAME(this.s[b][0]);
+    const k = G.keyName(this.s[b][0]);
     if (this.pad != null && IN.pads[this.pad]) return PADNAME[b];
     return k;
   }
