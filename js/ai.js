@@ -153,9 +153,24 @@ class AICtrl {
     }
   }
   scramble(m, me, op, o, it) {
-    const L = this.L;
-    if (it.top === me) { if (this.once('sc' + it.id) && rnd() < L.goBehind) this.press('a1', L.react * (0.8 + rnd() * 0.5) + 0.12); }
-    else { if (this.once('sb' + it.id) && rnd() < 0.5 + L.block * 0.4) this.press('def', 0.25 + L.react * 2 * rnd()); }
+    const L = this.L, s = it.setup, lat = G.latAxis(it.frame);
+    if (it.top === me) {
+      if (this.once('sc' + it.id)) {
+        this.topSide = rnd() < 0.5 ? 1 : -1;
+        const r = rnd();
+        if (r < L.goBehind * 0.65) this.press('a1', L.react * (0.8 + rnd() * 0.5) + 0.12);
+        else if (r < L.goBehind) this.press('a3', L.react * (0.8 + rnd() * 0.5) + 0.15);
+      }
+      o.mx = lat.x * (this.topSide || 1) * 0.6; o.mz = lat.z * (this.topSide || 1) * 0.6;
+    } else {
+      if (s && this.once('cb' + s.id)) {
+        const r = rnd();
+        this.baseDir = r < L.block ? s.side : r < L.block + 0.25 ? -s.side : 0;
+        this.baseAt = m.time + L.react * (0.8 + rnd() * 0.8);
+      }
+      if (s && this.baseDir && m.time >= this.baseAt) { o.mx = lat.x * this.baseDir; o.mz = lat.z * this.baseDir; return; }
+      if (!s && this.once('sb' + it.id) && rnd() < 0.5 + L.block * 0.4) this.press('def', 0.25 + L.react * 2 * rnd());
+    }
   }
   contact(m, me, op, o, it) {
     // sprawl de último momento

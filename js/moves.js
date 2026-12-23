@@ -96,18 +96,63 @@ M.suplex = {
   ]
 };
 
-M.gutWrench = {
-  label: 'Giro de cintura', pts: 2, dur: 1.35, ground: true,
-  end: { type: 'ground', top: 'a', at: [-0.75, 0], yaw: 0 },
-  kf: [
-    { t: 0, a: [0.3, 0.52, -0.32, -10, 0, 0, 0, 'topRide'], d: [0, 0.52, 0, 0, 0, 0, 0, 'allFours'] },
-    { t: 0.18, a: [0.28, 0.5, -0.18, -25, 0, 0, 0, 'gutLock'], d: [0, 0.5, 0, 0, 0, 0, 0, 'allFours'], ev: 'grip' },
-    { t: 0.38, a: [0.18, 0.56, -0.12, -25, 10, 0, 0, 'gutLock'], d: [-0.12, 0.38, 0, 0, 0, 60, 0, 'tuck'], ev: 'gruntA' },
-    { t: 0.56, a: [0.0, 0.62, -0.1, -20, 15, 0, 0, 'gutLock'], d: [-0.35, 0.3, 0, 0, 0, 180, 0, 'tuck'] },
-    { t: 0.75, a: [-0.2, 0.58, -0.15, -15, 10, 0, 0, 'gutLock'], d: [-0.55, 0.32, 0, 0, 0, 290, 0, 'tuck'], ev: 'slam' },
-    { t: 1, a: [-0.45, 0.52, -0.32, -10, 0, 0, 0, 'topRide'], d: [-0.75, 0.52, 0, 0, 0, 360, 0, 'allFours'] }
-  ]
-};
+// Rodada abrazado: los dos cuerpos giran juntos alrededor del eje de la columna del de abajo.
+// s = -1 rueda hacia -x (el de arriba está a la derecha), s = +1 hacia +x (el de arriba se cruza antes).
+function gutRoll(s) {
+  const D2 = Math.PI / 180;
+  const steps = [[0.18, 0], [0.32, 50], [0.45, 120], [0.58, 180], [0.7, 250], [0.82, 320], [0.92, 360]];
+  const ox = -s * 0.26, oy = 0.08, oz = -0.24;
+  const kf = [{ t: 0, a: [0.3, 0.52, -0.32, -10, 0, 0, 0, 'topRide'], d: [0, 0.52, 0, 0, 0, 0, 0, 'allFours'] }];
+  for (const [t, th] of steps) {
+    const P = -s * th, r = P * D2;
+    const cx = s * 0.75 * th / 360;
+    const cy = 0.52 - 0.22 * Math.min(1, 1.7 * Math.sin(th * D2 / 2));
+    const ax = cx + ox * Math.cos(r) - oy * Math.sin(r), ay = cy + ox * Math.sin(r) + oy * Math.cos(r);
+    const lock = s < 0 ? 'gutLock' : 'gutLockL';
+    const k = {
+      t,
+      a: [ax, Math.max(0.3, ay + (th > 0 && th < 360 ? 0 : 0.03)), oz, -10, 0, P, 0, th === 360 ? 'topRide' : lock],
+      d: [cx, Math.max(0.3, cy), 0, 0, 0, P, 0, th === 0 || th === 360 ? 'allFours' : 'tuck']
+    };
+    if (th === 0) k.ev = 'grip'; else if (th === 50) k.ev = 'gruntA'; else if (th === 180) k.ev = 'slam';
+    kf.push(k);
+  }
+  const ex = s * 0.75;
+  kf.push({ t: 1, a: [ex + 0.3, 0.52, -0.32, -10, 0, -s * 360, 0, 'topRide'], d: [ex, 0.52, 0, 0, 0, -s * 360, 0, 'allFours'] });
+  return { label: 'Giro de cintura', pts: 2, dur: 1.55, ground: true, end: { type: 'ground', top: 'a', at: [ex, 0], yaw: 0 }, kf };
+}
+M.gutWrench = gutRoll(-1);
+M.gutWrenchR = gutRoll(1);
+
+// Cocodrilo (corbata): desde el front headlock tras un sprawl, agarrando cabeza y brazo,
+// los dos ruedan juntos; el de abajo expone la espalda (+2) y el de arriba termina detrás.
+// Marco: el de arriba en el origen mirando a +Z, el de abajo delante mirando hacia él.
+function crocRoll(s) {
+  const D2 = Math.PI / 180;
+  const kf = [
+    { t: 0, a: [0, 0.42, 0, 0, 0, 0, 0, 'sprawl'], d: [0, 0.47, 0.8, 180, 0, 0, 0, 'kneelDown'] },
+    { t: 0.16, a: [0, 0.42, 0.2, 0, 0, 0, 0, 'frontLock'], d: [0, 0.47, 0.74, 180, 0, 0, 0, 'kneelDown'], ev: 'grip' }
+  ];
+  const steps = [[0.3, 60], [0.42, 120], [0.54, 180], [0.66, 250], [0.76, 320], [0.84, 360]];
+  for (const [t, th] of steps) {
+    const P = -s * th, r = P * D2;
+    const cx = s * 0.6 * th / 360;
+    const cy = 0.45 - 0.13 * Math.min(1, 1.7 * Math.sin(th * D2 / 2));
+    const k = {
+      t,
+      a: [cx - 0.1 * Math.sin(r), Math.max(0.3, cy + 0.1 * Math.cos(r)), 0.24, 0, 0, P, 0, th === 360 ? 'frontLock' : 'croc'],
+      d: [cx + 0.02 * Math.sin(r), Math.max(0.3, cy - 0.02 * Math.cos(r)), 0.74, 180, 0, -P, 0, th === 360 ? 'allFours' : 'tuck']
+    };
+    if (th === 60) k.ev = 'gruntA'; else if (th === 180) k.ev = 'slam';
+    kf.push(k);
+  }
+  const bx = s * 0.6, R = -s * 360;
+  kf.push({ t: 0.92, a: [bx - 0.62, 0.5, 0.74, 90, 0, R, 0, 'spin'], d: [bx, 0.52, 0.74, 180, 0, -R, 0, 'allFours'], ev: 'grip' });
+  kf.push({ t: 1, a: [bx - 0.3, 0.52, 0.74 + 0.32, 170, 0, R, 0, 'topRide'], d: [bx, 0.52, 0.74, 180, 0, -R, 0, 'allFours'] });
+  return { label: 'Cocodrilo', pts: 2, dur: 1.7, ground: true, slow: [0.4, 0.6], end: { type: 'ground', top: 'a', at: [bx, 0.74], yaw: 180 }, kf };
+}
+M.cocodrilo = crocRoll(-1);
+M.cocodriloR = crocRoll(1);
 
 M.legLace = {
   label: 'Barrida de tobillos', pts: 2, dur: 1.5, ground: true,
@@ -156,21 +201,6 @@ M.throwCounter = {
     { t: 1, a: [0.03, 0.52, 0.25, 180, 0, 0, 0, 'allFours'], d: [-0.27, 0.52, 0.57, 170, 0, 0, 0, 'topRide'] }
   ]
 };
-
-// Giro de cintura hacia el otro lado (espejo del original). El primer y el último fotograma del
-// atacante se ajustan a la posición estándar de arriba, que siempre va a la derecha del defensor.
-(function () {
-  const src = M.gutWrench, mir = r => [-r[0], r[1], r[2], -r[3], r[4], -r[5], -r[6], r[7]];
-  const kf = src.kf.map((k, i) => {
-    const o = { t: k.t, a: i === 0 ? k.a.slice() : mir(k.a), d: i === 0 ? k.d.slice() : mir(k.d) };
-    if (k.ev) o.ev = k.ev;
-    return o;
-  });
-  const last = kf[kf.length - 1];
-  last.a = [0.75 + 0.3, 0.52, -0.32, -10, 0, 0, 0, 'topRide'];
-  last.d = [0.75, 0.52, 0, 0, 0, 0, 0, 'allFours'];
-  M.gutWrenchR = Object.assign({}, src, { kf, end: { type: 'ground', top: 'a', at: [0.75, 0], yaw: 0 } });
-})();
 
 // Contra del lanzamiento de cadera: el rival da la espalda y se le hace un suplex por detrás.
 // Aquí el atacante (a) es quien contraataca, con el rival de espaldas delante.

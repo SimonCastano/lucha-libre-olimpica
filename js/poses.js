@@ -94,6 +94,18 @@ P.spin = { h: 0.45, pel: [40, 0, 0], sp: [25, 0, 0], ch: [10, 0, 0], nk: [-30, 0
 P.gutLock = { h: 0.55, pel: [0, 0, 0], sp: [62, 0, 0], ch: [16, 0, 0], nk: [-12, 0, 0], hd: [0, -30, 0],
   lt: [-22, 0, 20], lk: 100, la: [35, 0, 0], rt: [-50, 0, -8], rk: 85, ra: [20, 0, 0],
   lh: [-0.22, -0.14, 0.42], rh: [-0.32, -0.12, 0.25], let: 50, ret: 20 };
+// Giro de cintura desde el lado izquierdo (espejo de gutLock)
+P.gutLockL = { h: 0.55, pel: [0, 0, 0], sp: [62, 0, 0], ch: [16, 0, 0], nk: [-12, 0, 0], hd: [0, 30, 0],
+  lt: [-50, 0, 8], lk: 85, la: [20, 0, 0], rt: [-22, 0, -20], rk: 100, ra: [35, 0, 0],
+  lh: [0.32, -0.12, 0.25], rh: [0.22, -0.14, 0.42], let: 20, ret: 50 };
+// Front headlock (cocodrilo / corbata): encima de la cabeza del rival, agarrando cabeza y brazo
+P.frontLock = { h: 0.4, pel: [62, 0, 0], sp: [8, 0, 0], ch: [6, 0, 0], nk: [-30, 0, 0],
+  lt: [0, 0, 13], lk: 10, la: [55, 0, 0], rt: [0, 0, -13], rk: 10, ra: [55, 0, 0],
+  lh: [0.1, -0.24, 0.66], rh: [-0.16, -0.2, 0.5], let: 60, ret: 60 };
+// Rodando agarrado (cocodrilo)
+P.croc = { h: 0.32, pel: [30, 0, 0], sp: [25, 0, 0], ch: [20, 0, 0], nk: [-20, 0, 0],
+  lt: [-60, 0, 14], lk: 90, la: [30, 0, 0], rt: [-40, 0, -14], rk: 70, ra: [30, 0, 0],
+  lh: [0.08, -0.05, 0.5], rh: [-0.12, 0.0, 0.42], let: 60, ret: 60 };
 P.laceSet = { h: 0.5, pel: [0, 0, 0], sp: [50, 0, 0], ch: [16, 0, 0], nk: [-20, 0, 0],
   lt: [-10, 0, 14], lk: 104, la: [35, 0, 0], rt: [-10, 0, -14], rk: 104, ra: [35, 0, 0],
   lh: [0.09, -0.4, 0.32], rh: [-0.09, -0.4, 0.32], let: 40, ret: 40 };

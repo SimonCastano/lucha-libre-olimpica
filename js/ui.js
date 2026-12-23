@@ -147,6 +147,7 @@ function renderControls() {
     <div><h3>Contraataques</h3><table>
       <tr><td>Te lanzan cadera: cuando te da la espalda</td><td>suplex de espaldas (+4)</td></tr>
       <tr><td>Te atacan las piernas</td><td>sprawl o uchimata (+4)</td></tr>
+      <tr><td>Tras tu sprawl (front headlock): cocodrilo / corbata al lado (+2)</td><td>finta + dirección</td></tr>
       <tr><td>Derribo desde lejos: hay forcejeo, tiempo extra para defender</td><td></td></tr>
       <tr><td>Retroceder sin atacar: aviso y luego periodo de actividad (30 s)</td><td></td></tr></table></div>
     <div><h3>Cámara y partida</h3><table>
@@ -193,7 +194,7 @@ const TIPS = s => [
   `Muévete con ${G.keyName(s.up[0])}${G.keyName(s.left[0])}${G.keyName(s.down[0])}${G.keyName(s.right[0])}. La cámara te deja a la izquierda: derecha es hacia el rival.`,
   `${G.keyName(s.a1[0])}: derribo a doble pierna. Funciona entre 1 y 1,8 m del rival.`,
   `${G.keyName(s.a2[0])}: pierna simple, más corta y rápida. Más difícil de frenar.`,
-  `${G.keyName(s.def[0])} justo cuando el rival se lanza = sprawl. Después ${G.keyName(s.a1[0])} para pasar a su espalda (+2).`,
+  `${G.keyName(s.def[0])} justo cuando el rival se lanza = sprawl. Después ${G.keyName(s.a1[0])} para pasar a su espalda (+2) o ${G.keyName(s.a3[0])} + dirección para el cocodrilo (+2).`,
   `${G.keyName(s.grab[0])}: agarre de cuello. Púlsalo otra vez para subir: underhook y luego body lock.`,
   `En agarre: ${G.keyName(s.a1[0])} brazo (+4), ${G.keyName(s.a2[0])} cadera con underhook (+4), ${G.keyName(s.a3[0])} suplex con body lock (+5).`,
   `Empuja al rival fuera del círculo de 9 m: cada salida vale 1 punto.`,
@@ -235,7 +236,8 @@ function hintsFor(m, i) {
     return [[K('def'), '¡MACHACA PARA PUENTEAR!', 1, 'def']];
   }
   if (it.type === 'scramble') {
-    if (it.top === f) return [[K('a1'), '¡Pasar a la espalda!', 1, 'a1']];
+    if (it.top === f) return [[K('a1'), '¡Pasar a la espalda!', 1, 'a1'], [K('a3') + ' + ' + mv, 'Cocodrilo al lado', 1, 'a3']];
+    if (it.setup) return [[UI.arrowFor(G.latAxis(it.frame), it.setup.side), '¡HAZ BASE HACIA ESE LADO!', 1, 'mv']];
     return [[K('def'), 'Recuperar posición', 1, 'def']];
   }
   if (it.type === 'contact') {
@@ -285,6 +287,11 @@ function statusBox(m) {
       } else {
         html = `<b>Par terre</b>` + bar(col(it.bot), it.esc, 'Escape');
       }
+    } else if (it.type === 'scramble' && it.setup) {
+      const arrow = UI.arrowFor(G.latAxis(it.frame), it.setup.side);
+      html = `<b>Cocodrilo <em>${arrow}</em></b>` + bar(col(it.bot), it.setup.base / 0.1, 'Base');
+    } else if (it.type === 'scramble') {
+      html = `<b>Front headlock</b>`;
     } else if (it.type === 'contact' && it.far) {
       html = `<b>¡Forcejeo!</b>` + bar(col(it.A), it.t / it.grace, 'Derribo');
     } else if (it.type === 'clinch' && it.setup) {

@@ -416,15 +416,45 @@ class Match {
     this.ui('toast', '¡Sprawl!');
     if (!this.demo) AU().ooh();
   }
+  // Front headlock tras el sprawl: pasar a la espalda o cocodrilo (con elección de lado)
   updateScramble(dt, inp) {
-    const it = this.inter;
-    it.t += dt;
-    const ct = inp[it.top.idx], cb = inp[it.bot.idx];
-    it.top.cfg(G.STD.scramble.a, it.frame, 9);
-    it.bot.cfg(G.STD.scramble.d, it.frame, 9);
-    if (it.t > 0.2 && (ct.p.a1 || ct.p.a2)) { this.startMove('goBehind', it.top, it.bot, it.frame); return; }
-    if (it.t > 0.2 && cb.p.def) { this.toNeutral(true); this.ui('toast', 'Recupera la posición'); return; }
-    if (it.t > 1.8) this.toNeutral(true);
+    const it = this.inter, top = it.top, bot = it.bot;
+    it.t += dt; it.cd = (it.cd || 0) - dt;
+    const ct = inp[top.idx], cb = inp[bot.idx];
+    const lat = latAxis(it.frame);
+    const s = it.setup;
+    if (s) {
+      s.t += dt;
+      const dd = (cb.mx * lat.x + cb.mz * lat.z) * s.side;
+      if (dd > 0.5) { s.base += dt; bot.bump(0.4); } else if (dd < -0.5) s.base -= dt * 0.6;
+      if (s.t >= 0.5) {
+        if (s.base >= 0.1) { this.ui('toast', '¡Hace base!'); this.sfx('grip'); bot.bump(1); it.setup = null; it.cd = 0.6; it.t = Math.min(it.t, 1.4); }
+        else if (s.base < -0.05 || rnd() < 0.78 * (0.7 + 0.3 * top.stam / 100)) {
+          this.startMove(s.side > 0 ? 'cocodriloR' : 'cocodrilo', top, bot, it.frame); return;
+        } else { this.ui('toast', 'Resiste'); it.setup = null; it.cd = 0.6; }
+      }
+    } else {
+      if (it.t > 0.15 && ct.p.a3 && it.cd <= 0 && top.stam >= 8) {
+        const d = ct.mx * lat.x + ct.mz * lat.z;
+        it.setup = { id: UID++, kind: 'cocodrilo', t: 0, base: 0, side: d > 0.3 ? 1 : d < -0.3 ? -1 : (rnd() < 0.5 ? 1 : -1) };
+        top.stam -= 6; top.activity(); top.bump(0.8); this.stats[top.idx].att++;
+      } else if (it.t > 0.2 && (ct.p.a1 || ct.p.a2)) { this.startMove('goBehind', top, bot, it.frame); return; }
+      else if (it.t > 0.2 && cb.p.def) { bot.bump(1); this.toNeutral(true); this.ui('toast', 'Recupera la posición'); return; }
+      if (it.t > 2.2) { this.toNeutral(true); return; }
+    }
+    // visual: el de arriba cierra el front headlock y carga hacia el lado elegido
+    const A = G.STD.scramble.a.slice(), Dd = G.STD.scramble.d.slice();
+    let topRes = G.poseRes('sprawl');
+    if (it.setup) {
+      const k = Math.min(1, it.setup.t / 0.25), sd = it.setup.side;
+      topRes = G.blendPose(topRes, G.poseRes('frontLock'), k);
+      A[2] += 0.18 * k; A[5] += -sd * 12 * k; Dd[2] -= 0.05 * k; Dd[5] += sd * 10 * k;
+      const b = clamp(it.setup.base / 0.1, 0, 1);
+      Dd[0] += sd * 0.08 * b; Dd[5] -= sd * 22 * b;
+    }
+    top.cfg(A, it.frame, 9, topRes);
+    bot.cfg(Dd, it.frame, 9);
+    bot.tPos.y += 0.04 * bot.jolt; top.tPos.y -= 0.02 * top.jolt;
   }
 
   // Técnicas con fotogramas clave
