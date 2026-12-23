@@ -5,12 +5,12 @@ const G = window.G;
 
 // think: segundos entre decisiones · react: tiempo de reacción · sprawl/block: probabilidad de defender
 G.AI_LEVELS = [
-  { name: 'Entrenamiento', think: 1.2, aggr: 0, tie: 0, feint: 0, sprawl: 0, react: 9, block: 0, mash: 0, throwP: 0, goBehind: 0, groundAtk: 0, pummel: 0, keep: 1.6 },
-  { name: 'Novato', think: 0.6, aggr: 0.22, tie: 0.2, feint: 0.02, sprawl: 0.3, react: 0.3, block: 0.15, mash: 4.5, throwP: 0.18, goBehind: 0.35, groundAtk: 0.25, pummel: 0.2, keep: 1.5 },
-  { name: 'Regional', think: 0.48, aggr: 0.3, tie: 0.28, feint: 0.05, sprawl: 0.45, react: 0.24, block: 0.3, mash: 6, throwP: 0.26, goBehind: 0.5, groundAtk: 0.35, pummel: 0.3, keep: 1.4 },
-  { name: 'Nacional', think: 0.38, aggr: 0.38, tie: 0.32, feint: 0.08, sprawl: 0.6, react: 0.19, block: 0.45, mash: 7.5, throwP: 0.33, goBehind: 0.65, groundAtk: 0.45, pummel: 0.38, keep: 1.35 },
-  { name: 'Internacional', think: 0.3, aggr: 0.45, tie: 0.36, feint: 0.11, sprawl: 0.72, react: 0.15, block: 0.58, mash: 9, throwP: 0.4, goBehind: 0.78, groundAtk: 0.55, pummel: 0.45, keep: 1.3 },
-  { name: 'Campeón olímpico', think: 0.22, aggr: 0.52, tie: 0.4, feint: 0.14, sprawl: 0.84, react: 0.11, block: 0.7, mash: 10.5, throwP: 0.48, goBehind: 0.9, groundAtk: 0.65, pummel: 0.52, keep: 1.25 }
+  { name: 'Entrenamiento', think: 1.2, aggr: 0, tie: 0, feint: 0, sprawl: 0, react: 9, block: 0, mash: 0, throwP: 0, goBehind: 0, groundAtk: 0, pummel: 0, keep: 1.6, counter: 0 },
+  { name: 'Novato', think: 0.7, aggr: 0.16, tie: 0.16, feint: 0.02, sprawl: 0.16, react: 0.4, block: 0.08, mash: 3.6, throwP: 0.12, goBehind: 0.25, groundAtk: 0.18, pummel: 0.16, keep: 1.5, counter: 0.03 },
+  { name: 'Regional', think: 0.58, aggr: 0.22, tie: 0.22, feint: 0.04, sprawl: 0.26, react: 0.33, block: 0.15, mash: 4.6, throwP: 0.17, goBehind: 0.36, groundAtk: 0.24, pummel: 0.22, keep: 1.45, counter: 0.06 },
+  { name: 'Nacional', think: 0.47, aggr: 0.28, tie: 0.27, feint: 0.06, sprawl: 0.37, react: 0.27, block: 0.24, mash: 5.7, throwP: 0.22, goBehind: 0.47, groundAtk: 0.31, pummel: 0.29, keep: 1.4, counter: 0.1 },
+  { name: 'Internacional', think: 0.37, aggr: 0.35, tie: 0.32, feint: 0.09, sprawl: 0.5, react: 0.21, block: 0.35, mash: 7, throwP: 0.29, goBehind: 0.6, groundAtk: 0.39, pummel: 0.37, keep: 1.33, counter: 0.15 },
+  { name: 'Campeón olímpico', think: 0.27, aggr: 0.43, tie: 0.37, feint: 0.13, sprawl: 0.64, react: 0.16, block: 0.48, mash: 8.6, throwP: 0.37, goBehind: 0.75, groundAtk: 0.48, pummel: 0.45, keep: 1.27, counter: 0.22 }
 ];
 
 const rnd = Math.random;
@@ -101,7 +101,8 @@ class AICtrl {
     const L = this.L;
     const s = it.setup;
     if (s && s.by === op.idx && this.once('set' + s.id)) {
-      if (rnd() < L.block) this.press('def', Math.min(0.27, L.react * 0.75) * (0.6 + rnd() * 0.6));
+      if (s.kind === 'hipToss' && rnd() < L.counter * 2) this.press('a3', 0.1 + L.react * 0.6 * rnd());
+      else if (rnd() < L.block) this.press('def', Math.min(0.27, L.react * 0.75) * (0.6 + rnd() * 0.6));
     }
     // empujar hacia el borde si el rival está cerca
     const r = Math.hypot(op.x, op.z), rm = Math.hypot(me.x, me.z);
@@ -123,18 +124,32 @@ class AICtrl {
   }
 
   ground(m, me, op, o, think, it) {
-    const L = this.L;
+    const L = this.L, s = it.setup, lat = G.latAxis(it.frame);
     if (it.bot === me) {
-      if (it.setup && this.once('gs' + it.setup.id) && rnd() < L.block * 0.9) this.press('def', Math.min(0.28, L.react * 0.8) * (0.6 + rnd() * 0.6));
+      if (s && this.once('gs' + s.id)) {
+        if (s.kind === 'gutWrench') {
+          // hacer base: al lado correcto con probabilidad de bloqueo, a veces al lado equivocado
+          const r = rnd();
+          this.baseDir = r < L.block ? s.side : r < L.block + 0.25 ? -s.side : 0;
+          this.baseAt = m.time + L.react * (0.8 + rnd() * 0.8);
+        } else if (s.kind === 'legLace' && rnd() < L.block * 0.9) this.press('def', Math.min(0.28, L.react * 0.8) * (0.6 + rnd() * 0.6));
+      }
+      if (s && s.kind === 'gutWrench' && this.baseDir && m.time >= this.baseAt) { o.mx = lat.x * this.baseDir; o.mz = lat.z * this.baseDir; }
+      if (s && s.kind === 'halfNelson') this.mash(o, L.mash * 0.95, 'def');
       if (think) this.burst = rnd() < 0.45;
-      if (this.burst && !it.setup) this.mash(o, L.mash * 0.8, 'def');
+      if (this.burst && !s) this.mash(o, L.mash * 0.8, 'def');
       if (think && rnd() < L.groundAtk * 0.12) this.press('a1');
-    } else if (think && !it.setup && L.groundAtk > 0) {
-      const roll = rnd();
-      if (roll < L.groundAtk) {
-        const r2 = rnd();
-        this.press(r2 < 0.6 ? 'a1' : r2 < 0.85 ? 'a2' : 'a3');
-      } else if (it.t > 4 && rnd() < 0.1) this.press('grab');
+    } else {
+      if (s && s.kind === 'halfNelson') { this.mash(o, L.mash * 0.85, 'a3'); return; }
+      if (think) this.topSide = rnd() < 0.5 ? 1 : -1;
+      o.mx = lat.x * (this.topSide || 1) * 0.6; o.mz = lat.z * (this.topSide || 1) * 0.6;
+      if (think && !s && L.groundAtk > 0) {
+        const roll = rnd();
+        if (roll < L.groundAtk) {
+          const r2 = rnd();
+          this.press(r2 < 0.6 ? 'a1' : r2 < 0.85 ? 'a2' : 'a3');
+        } else if (it.t > 4 && rnd() < 0.1) this.press('grab');
+      }
     }
   }
   scramble(m, me, op, o, it) {
@@ -144,7 +159,15 @@ class AICtrl {
   }
   contact(m, me, op, o, it) {
     // sprawl de último momento
-    if (it.D === me && this.once('ct' + it.id) && rnd() < this.L.sprawl * 0.35) this.press('def', Math.max(0, this.L.react - 0.12));
+    const L = this.L;
+    if (it.D === me && this.once('ct' + it.id)) {
+      if (it.far) { // forcejeo: hay tiempo para defender
+        const r = rnd();
+        if (r < L.counter * 1.5) this.press('a3', 0.1 + L.react * rnd());
+        else if (r < L.counter * 1.5 + L.sprawl * 0.7) this.press('def', Math.min(0.4, L.react * (0.6 + rnd() * 0.6)));
+      } else if (rnd() < L.sprawl * 0.35) this.press('def', Math.max(0, L.react - 0.12));
+    }
+    if (it.A === me && it.far) this.mash(o, L.mash * 0.7, 'a1');
   }
 }
 G.AICtrl = AICtrl;

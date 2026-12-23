@@ -26,7 +26,9 @@ function toWorld(fr, lx, ly, lz, out) {
 function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 function turn(a, b, step) { const d = wrap(b - a); return Math.abs(d) <= step ? b : a + Math.sign(d) * step; }
 function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
-G.rootQuat = rootQuat; G.toWorld = toWorld;
+// Eje lateral (+x local) de un marco en el mundo
+function latAxis(fr) { return { x: Math.cos(fr.yaw), z: -Math.sin(fr.yaw) }; }
+G.rootQuat = rootQuat; G.toWorld = toWorld; G.latAxis = latAxis;
 
 /* ---------------- Luchador ---------------- */
 class Fighter {
@@ -40,7 +42,7 @@ class Fighter {
     this.tPos = new T.Vector3(); this.tQuat = new T.Quaternion();
     this.kPose = 10; this.kRoot = 12;
     this.voice = info.voice || (idx ? 0.88 : 1.08);
-    this.stam = 100; this.passive = 0; this.stId = 0;
+    this.stam = 100; this.passive = 0; this.stId = 0; this.jolt = 0;
     this.reset(0, 0, 0);
   }
   reset(x, z, yaw) {
@@ -50,6 +52,7 @@ class Fighter {
   }
   setState(s) { this.st = s; this.stT = 0; this.stId = UID++; }
   activity(k) { this.passive = Math.max(0, this.passive - 9 * (k == null ? 1 : k)); }
+  bump(k) { this.jolt = Math.max(this.jolt, k == null ? 1 : k); } // sacudida visible al pulsar
   canTie() { return this.st === 'stance' || this.st === 'feint' || this.st === 'reach' || this.st === 'stagger'; }
   snap() {
     this.rootPos.copy(this.tPos); this.rootQuat.copy(this.tQuat);
@@ -134,7 +137,7 @@ class Match {
     this.f = [new Fighter(0, opts.p[0], opts.ctrl[0]), new Fighter(1, opts.p[1], opts.ctrl[1])];
     this.ref = new Referee();
     this.score = [0, 0]; this.moves = [[], []]; this.lastScorer = -1;
-    this.passCalls = [0, 0];
+    this.passCalls = [0, 0]; this.actPer = null;
     this.period = 1; this.periodLen = opts.period || 120; this.clock = this.train ? Infinity : this.periodLen;
     this.time = 0; this.inter = null; this.phase = 'intro'; this.phaseT = 0;
     this.stats = [{ att: 0, td: 0, thr: 0, exp: 0 }, { att: 0, td: 0, thr: 0, exp: 0 }];
@@ -229,19 +232,43 @@ class Match {
       }
     }
   }
+  // Pasividad (estilo libre): retroceder o no atacar llena el medidor. 1.ª llamada: aviso.
+  // Siguientes: periodo de actividad de 30 s; si nadie puntúa, punto para el rival.
   updatePassivity(dt) {
     if (this.train || this.demo) return;
+    const ap = this.actPer;
+    if (ap) {
+      ap.t -= dt;
+      if (ap.t <= 0) {
+        this.actPer = null;
+        const f = this.f[ap.idx];
+        this.award(1 - ap.idx, 1, 'Pasividad de ' + f.info.name, { stop: !this.inter || this.inter.type !== 'move' });
+        return;
+      }
+    }
     if (this.inter) return;
     for (const f of this.f) {
       const o = this.other(f);
+      if (ap && ap.idx === f.idx) continue;
       const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz) || 1;
       const radial = (f.vx * dx + f.vz * dz) / d;
-      f.passive += dt * (radial < -0.4 ? 1.7 : 0.42);
-      if (f.passive > 30) {
+      const edge = Math.hypot(f.x, f.z) > R_MAT - 1.2;
+      let k = 0.35;                                 // sin atacar
+      if (radial < -0.3) k = edge ? 4.2 : 3.2;      // huyendo
+      else if (radial > 0.35) k = -0.6;             // presionando hacia el rival
+      f.passive = Math.max(0, f.passive + dt * k);
+      if (f.passive > 20) {
         f.passive = 0;
         this.passCalls[f.idx]++;
-        if (this.passCalls[f.idx] === 1) this.ui('toast', 'Aviso de pasividad: ' + f.info.name);
-        else { this.award(o.idx, 1, 'Pasividad', { stop: true }); return; }
+        this.ref.signal(o.idx);
+        this.sfx('whistle');
+        if (this.passCalls[f.idx] === 1) this.ui('msg', 'Pasividad', 'Aviso a ' + f.info.name, f.idx === 0 ? 'red' : 'blue');
+        else {
+          this.actPer = { idx: f.idx, t: 30 };
+          this.ui('msg', 'Periodo de actividad', f.info.name + ' debe puntuar en 30 s', f.idx === 0 ? 'red' : 'blue');
+        }
+        this.stopReset(1.4);
+        return;
       }
     }
   }
@@ -322,6 +349,8 @@ class Match {
     }
   }
   beginShot(f, kind) {
+    const o = this.other(f);
+    f.shotDist = Math.hypot(o.x - f.x, o.z - f.z);
     f.kind = kind; f.setState('wind');
     f.stam -= kind === 'double' ? 10 : 7;
     f.activity(); this.stats[f.idx].att++;
@@ -341,19 +370,37 @@ class Match {
   // Contacto de un derribo: ventana para el sprawl
   startContact(A, D, kind) {
     const yaw = Math.atan2(D.x - A.x, D.z - A.z);
-    const it = this.inter = { type: 'contact', id: UID++, A, D, kind, t: 0, frame: { x: A.x, z: A.z, yaw }, grace: kind === 'double' ? 0.13 : 0.08 };
+    const far = (A.shotDist || 0) > 1.45; // tiro desde lejos: hay forcejeo antes del derribo
+    const it = this.inter = { type: 'contact', id: UID++, A, D, kind, t: 0, frame: { x: A.x, z: A.z, yaw }, far,
+      grace: far ? 0.55 : kind === 'double' ? 0.13 : 0.08 };
     A.setState('contact');
     const look = kind === 'double' ? 0.48 : 0.32;
     if ((D.st === 'sprawl' && this.time - D.sprawlAt <= look) || (this.time - D.sprawlAt <= look * 0.6)) { this.stuff(it); return; }
     D.setState('contact');
     this.sfx('grip');
+    if (far) { this.ui('toast', '¡Forcejeo!'); this.sfx('grunt', D.voice, 0.6); }
   }
   updateContact(dt, inp) {
     const it = this.inter;
     it.t += dt;
-    if (inp[it.D.idx].p.def && it.D.stam > 3) { it.D.sprawlAt = this.time; it.D.stam -= 4; this.stuff(it); return; }
-    it.A.cfg(G.STD.contact.a, it.frame, 16);
-    it.D.cfg(G.STD.contact.d, it.frame, 12);
+    const cd = inp[it.D.idx], ca = inp[it.A.idx];
+    if (cd.p.def && it.D.stam > 3) { it.D.sprawlAt = this.time; it.D.stam -= 4; this.stuff(it); return; }
+    if (cd.p.a3 && it.D.stam > 8 && !it.uchiTried) { // uchimata
+      it.uchiTried = true; it.D.stam -= 8; it.D.bump(1);
+      const p = (it.far ? 0.72 : 0.5) + (it.kind === 'single' ? 0.08 : 0);
+      if (rnd() < p) {
+        this.stats[it.D.idx].att++;
+        this.startMove('uchimata', it.D, it.A, { x: it.D.x, z: it.D.z, yaw: Math.atan2(it.A.x - it.D.x, it.A.z - it.D.z) });
+        return;
+      }
+      this.ui('toast', 'No entra la uchimata'); it.t = it.grace;
+    }
+    if (it.far && (ca.p.a1 || ca.p.a2)) { it.t += 0.09; it.A.bump(0.8); } // empuja para terminar el derribo
+    const w = it.far ? Math.sin(it.t * 26) : 0;
+    const A0 = G.STD.contact.a, D0 = G.STD.contact.d;
+    it.A.cfg(it.far ? [A0[0] + w * 0.03, A0[1], A0[2] - 0.04, A0[3] + w * 8, A0[4], A0[5], A0[6], A0[7]] : A0, it.frame, 16);
+    it.D.cfg(it.far ? [D0[0] - w * 0.03, D0[1] - 0.06, D0[2] + 0.06, D0[3] - w * 6, D0[4] + 12, D0[5] + w * 5, D0[6], 'sprawl'] : D0, it.frame, 12,
+      it.far ? G.blendPose(G.poseRes('dlCaught'), G.poseRes('sprawl'), 0.35) : null);
     if (it.t >= it.grace) {
       this.stats[it.A.idx].td++;
       this.startMove(it.kind === 'double' ? 'doubleLeg' : 'singleLeg', it.A, it.D, it.frame);
@@ -480,9 +527,20 @@ class Match {
       const away = -(c.mx * Math.sin(f.yaw) + c.mz * Math.cos(f.yaw));
       it.brk[k] = away > 0.6 ? it.brk[k] + dt : Math.max(0, it.brk[k] - dt * 2);
       if (it.brk[k] > 0.5 && !it.setup) { this.toNeutral(true); return; }
+      if (it.setup && it.setup.by === o.idx && it.setup.kind === 'hipToss' && c.p.a3 && it.setup.t >= 0.08 && !it.setup.ctr) {
+        it.setup.ctr = true; f.bump(1);
+        if (f.stam >= 8 && rnd() < 0.82 * (0.75 + 0.25 * f.stam / 100)) {
+          f.stam -= 8; this.stats[f.idx].att++;
+          this.ui('toast', '¡Te dio la espalda!');
+          this.startMove('backSuplex', f, o, { x: f.x, z: f.z, yaw: f.yaw });
+          return;
+        }
+        this.ui('toast', 'No alcanza la espalda');
+      }
       if (c.p.def) {
+        f.bump(0.5);
         it.blockAt[k] = this.time; f.stam -= 1.5;
-        if (it.setup && it.setup.by === o.idx && it.setup.t <= 0.3 && it.setup.blocked == null) it.setup.blocked = it.setup.t;
+        if (it.setup && it.setup.by === o.idx && it.setup.t <= it.setup.dur && it.setup.blocked == null) it.setup.blocked = it.setup.t;
       }
       if (it.setup || it.cd[k] > 0) continue;
       if (c.p.grab) this.pummel(f, o);
@@ -493,9 +551,9 @@ class Match {
     if (it.setup) {
       const s = it.setup; s.t += dt;
       const A = this.f[s.by], D = this.other(A);
-      if (s.t >= 0.3) {
+      if (s.t >= s.dur) {
         if (s.blocked != null) {
-          if (rnd() < 0.35 + 0.5 * (0.3 - s.blocked) / 0.3) {
+          if (rnd() < 0.35 + 0.5 * (s.dur - s.blocked) / s.dur) {
             this.ui('toast', '¡Contraataque!');
             this.startMove('throwCounter', A, D, { x: A.x, z: A.z, yaw: A.yaw });
           } else {
@@ -519,6 +577,7 @@ class Match {
   pummel(f, o) {
     const it = this.inter, k = f.idx;
     it.cd[k] = 0.4; f.stam -= 3; f.activity(0.4);
+    f.bump(1); o.bump(0.45);
     this.sfx('grip');
     if (this.time - it.pumAt[o.idx] < 0.3) { it.grip[k] = 1; it.grip[o.idx] = 1; }
     else {
@@ -533,11 +592,11 @@ class Match {
     const it = this.inter;
     if (it.grip[f.idx] < need) {
       if (f.ctrl.human) this.ui('toast', need === 2 ? 'Necesitas underhook: pelea el agarre' : 'Necesitas body lock: pelea el agarre');
-      it.cd[f.idx] = 0.25; return;
+      f.bump(0.5); it.cd[f.idx] = 0.25; return;
     }
     if (f.stam < 10) { if (f.ctrl.human) this.ui('toast', 'Sin energía'); it.cd[f.idx] = 0.4; return; }
     f.stam -= 10; f.activity(); this.stats[f.idx].att++;
-    it.setup = { id: UID++, by: f.idx, kind, t: 0, blocked: (this.time - it.blockAt[o.idx] < 0.14) ? 0 : null };
+    it.setup = { id: UID++, by: f.idx, kind, t: 0, dur: kind === 'hipToss' ? 0.42 : 0.3, blocked: (this.time - it.blockAt[o.idx] < 0.14) ? 0 : null };
     this.sfx('grunt', f.voice, 0.5);
   }
 
@@ -550,36 +609,63 @@ class Match {
     const it = this.inter, top = it.top, bot = it.bot;
     it.t += dt; it.cd -= dt; bot.cdSwitch -= dt;
     const ct = inp[top.idx], cb = inp[bot.idx];
+    const lat = latAxis(it.frame);
     top.stam += dt * 1.5; bot.stam -= dt * 0.8;
+    const s = it.setup;
     if (cb.p.def) {
-      it.esc += 0.08 * (0.6 + 0.4 * bot.stam / 100); bot.stam -= 0.5;
-      if (it.setup && it.setup.t <= 0.32 && it.setup.blocked == null && !it.setup.spam) it.setup.blocked = true;
+      bot.bump(1);
+      if (s && s.kind === 'halfNelson') s.cD += 0.15 * (0.7 + 0.3 * bot.stam / 100);
+      else { it.esc += 0.08 * (0.6 + 0.4 * bot.stam / 100); bot.stam -= 0.5; }
+      if (s && s.kind === 'legLace' && s.t <= 0.32 && s.blocked == null && !s.spam) s.blocked = true;
       it.lastDef = this.time;
     }
     it.esc = Math.max(0, it.esc - dt * 0.12);
     if (it.esc >= 1) { this.ui('toast', 'Se escapa y se levanta'); this.toNeutral(true); return; }
-    if (!it.setup && cb.p.a1 && bot.cdSwitch <= 0 && it.t > 0.4) {
-      bot.cdSwitch = 1.6; bot.stam -= 6;
+    if (!s && cb.p.a1 && bot.cdSwitch <= 0 && it.t > 0.4) {
+      bot.cdSwitch = 1.6; bot.stam -= 6; bot.bump(1);
       if (rnd() < 0.18 * (1.3 - 0.6 * top.stam / 100)) { this.startMove('switchRev', bot, top, it.frame); return; }
       this.ui('toast', 'Reversión fallida');
     }
-    if (!it.setup && it.cd <= 0) {
+    if (!s && it.cd <= 0) {
       const kind = ct.p.a1 ? 'gutWrench' : ct.p.a2 ? 'legLace' : ct.p.a3 ? 'halfNelson' : null;
       if (kind && top.stam >= 8) {
-        it.setup = { id: UID++, kind, t: 0, blocked: null, spam: this.time - it.lastDef < 0.3 };
-        top.stam -= 6; top.activity(); this.stats[top.idx].att++;
+        const ns = it.setup = { id: UID++, kind, t: 0, blocked: null, spam: this.time - it.lastDef < 0.3, side: 0, base: 0, cA: 0.08, cD: 0 };
+        if (kind === 'gutWrench') {
+          const d = ct.mx * lat.x + ct.mz * lat.z;
+          ns.side = d > 0.3 ? 1 : d < -0.3 ? -1 : (rnd() < 0.5 ? 1 : -1);
+        }
+        top.stam -= 6; top.activity(); top.bump(0.8); this.stats[top.idx].att++;
       } else if (ct.p.grab && it.t > 0.4) { this.toNeutral(true); return; }
     }
     if (it.setup) {
       const s = it.setup; s.t += dt;
-      if (s.t >= 0.34) {
-        if (s.blocked) { this.ui('toast', '¡Bloqueado!'); this.sfx('grip'); it.cd = 0.7; it.esc += 0.12; it.setup = null; }
-        else {
-          const p = { gutWrench: 0.55, legLace: 0.48, halfNelson: 0.38 }[s.kind] * (0.7 + 0.3 * top.stam / 100) * (1.15 - 0.3 * bot.stam / 100) * Math.pow(0.7, this.chain || 0);
-          if (rnd() < p) { this.chain = (this.chain || 0) + 1; this.startMove(s.kind, top, bot, it.frame); return; }
-          this.ui('toast', 'Resiste'); it.cd = 0.6; it.setup = null; this.sfx('grunt', bot.voice, 0.5);
+      const decay = Math.pow(0.7, this.chain || 0);
+      let go = null; // true: la técnica entra · false: defendida
+      if (s.kind === 'gutWrench') {
+        // defensa: hacer base hacia el lado al que te quieren girar
+        const dd = (cb.mx * lat.x + cb.mz * lat.z) * s.side;
+        if (dd > 0.5) { s.base += dt; if (s.t < 0.5) bot.bump(0.4); } else if (dd < -0.5) s.base -= dt * 0.6;
+        if (s.t >= 0.5) {
+          if (s.base >= 0.1) { go = false; this.ui('toast', '¡Hace base!'); }
+          else { go = rnd() < (s.base < -0.05 ? 1 : 0.8 * (0.7 + 0.3 * top.stam / 100) * decay); if (!go) this.ui('toast', 'Resiste'); }
         }
+      } else if (s.kind === 'halfNelson') {
+        // barras de fuerza breves: arriba aprieta, abajo resiste
+        if (ct.p.a3 || ct.p.a1 || ct.p.a2) { s.cA += 0.11 * (0.7 + 0.3 * top.stam / 100); top.bump(0.7); }
+        s.cA += dt * 0.08 * decay;
+        if (s.cA >= 1) go = true;
+        else if (s.cD >= 1) { go = false; this.ui('toast', '¡Resiste la media nelson!'); }
+        else if (s.t >= 1.4) { go = s.cA > s.cD; if (!go) this.ui('toast', '¡Resiste la media nelson!'); }
+      } else if (s.t >= 0.34) {
+        if (s.blocked) { go = false; this.ui('toast', '¡Bloqueado!'); }
+        else { go = rnd() < 0.48 * (0.7 + 0.3 * top.stam / 100) * (1.15 - 0.3 * bot.stam / 100) * decay; if (!go) this.ui('toast', 'Resiste'); }
       }
+      if (go === true) {
+        this.chain = (this.chain || 0) + 1;
+        this.startMove(s.kind === 'gutWrench' && s.side > 0 ? 'gutWrenchR' : s.kind, top, bot, it.frame);
+        return;
+      }
+      if (go === false) { this.sfx('grip'); it.cd = 0.7; it.esc += 0.12; it.setup = null; bot.bump(1); }
     }
     if (it.t > 5.5 && !it.setup) { this.ui('toast', '¡Arriba! De pie'); this.sfx('whistle'); this.toNeutral(true); return; }
     if (Math.hypot(it.frame.x, it.frame.z) > R_MAT + 0.25) { this.sfx('whistle'); this.ui('toast', 'Fuera: al centro'); this.toNeutral(true); this.stopReset(1.0); return; }
@@ -587,13 +673,26 @@ class Match {
     const S = G.STD.ground;
     const br = Math.sin(this.time * 2.2) * 0.008;
     let topRes = G.poseRes('topRide');
+    const a = S.a.slice(), d = S.d.slice();
     if (it.setup) {
-      const sp = { gutWrench: 'gutLock', legLace: 'laceSet', halfNelson: 'nelson' }[it.setup.kind];
-      topRes = G.blendPose(topRes, G.poseRes(sp), Math.min(1, it.setup.t / 0.25));
+      const s = it.setup;
+      const sp = { gutWrench: 'gutLock', legLace: 'laceSet', halfNelson: 'nelson' }[s.kind];
+      const k = s.kind === 'halfNelson' ? Math.min(1, s.cA) : Math.min(1, s.t / 0.25);
+      topRes = G.blendPose(topRes, G.poseRes(sp), k);
+      if (s.kind === 'gutWrench') {
+        // el de arriba carga hacia el lado elegido; el de abajo abre la base hacia ese lado
+        a[0] += s.side * 0.12 * k; d[5] += s.side * -14 * Math.min(1, s.t / 0.4);
+        const b = clamp(s.base / 0.1, 0, 1);
+        d[0] += s.side * 0.08 * b; d[5] += s.side * 18 * b; d[1] -= 0.03 * b;
+      } else if (s.kind === 'halfNelson') {
+        d[5] += clamp(s.cA - s.cD, -0.5, 1) * 28; d[4] += 6 * Math.min(1, s.cA);
+      }
     }
-    top.cfg(S.a, it.frame, 10, topRes);
-    bot.cfg(S.d, it.frame, 10);
-    top.tPos.y += br; bot.tPos.y -= br;
+    top.cfg(a, it.frame, 10, topRes);
+    bot.cfg(d, it.frame, 10);
+    top.tPos.y += br - 0.025 * top.jolt; bot.tPos.y -= br - 0.045 * bot.jolt;
+    const fz = { x: Math.sin(it.frame.yaw), z: Math.cos(it.frame.yaw) };
+    bot.tPos.x += fz.x * 0.05 * bot.jolt; bot.tPos.z += fz.z * 0.05 * bot.jolt;
   }
 
   // Tocado
@@ -607,7 +706,7 @@ class Match {
     it.t += dt;
     const ct = inp[top.idx], cb = inp[bot.idx];
     if (cb.p.def) { it.esc += 0.085 * (0.55 + 0.45 * bot.stam / 100); it.wig = 1; bot.stam -= 0.5; }
-    if (ct.p.a1 || ct.p.a2 || ct.p.def) it.prog += 0.01;
+    if (ct.p.a1 || ct.p.a2 || ct.p.def) { it.prog += 0.01; top.bump(0.7); }
     it.esc = Math.max(0, it.esc - dt * 0.18);
     it.wig = Math.max(0, it.wig - dt * 3);
     if (it.t > 0.4) it.prog += dt * 0.36 * (0.75 + 0.25 * top.stam / 100);
@@ -630,6 +729,7 @@ class Match {
     const a = S.a.slice(); a[1] += w * 0.08;
     bot.cfg(d, it.frame, 14, botRes);
     top.cfg(a, it.frame, 12);
+    top.tPos.y -= 0.03 * top.jolt;
   }
 
   toNeutral(sep) {
@@ -655,6 +755,7 @@ class Match {
   award(idx, pts, label, opts) {
     opts = opts || {};
     this.score[idx] += pts; this.moves[idx].push(pts); this.lastScorer = idx;
+    if (this.actPer && !/^Pasividad/.test(label)) this.actPer = null;
     this.ref.signal(idx);
     if (!this.demo) {
       G.ui.msg('+' + pts, label, idx === 0 ? 'red' : 'blue');
@@ -702,6 +803,7 @@ class Match {
   /* ---------------- Visuales ---------------- */
   updateVisuals(dt) {
     const over = this.phase === 'over' && this.celebrated;
+    for (const f of this.f) f.jolt = Math.max(0, f.jolt - dt * 5);
     for (const f of this.f) {
       if (this.inter && this.phase !== 'stop') continue; // las interacciones fijan sus propios objetivos
       let pose;
@@ -746,9 +848,12 @@ class Match {
           res = G.blendPose(res, G.poseRes('block'), it.setup.blocked != null ? 0.8 : 0.1);
         } else if (this.time - it.blockAt[f.idx] < 0.35) res = G.blendPose(res, G.poseRes('block'), 0.6);
         f.tRes = res;
-        f.tPos.set(f.x, res.h + Math.sin(this.time * 3 + f.idx * 2) * 0.006, f.z);
-        f.tQuat.setFromAxisAngle(G.VY, f.yaw);
-        f.kRoot = 12; f.kPose = 10;
+        const j = f.jolt, fx = Math.sin(f.yaw), fz = Math.cos(f.yaw);
+        f.tPos.set(f.x + fx * 0.07 * j, res.h + Math.sin(this.time * 3 + f.idx * 2) * 0.006 - 0.03 * j, f.z + fz * 0.07 * j);
+        let yaw = f.yaw + Math.sin(this.time * 31 + f.idx) * 0.1 * j;
+        if (it.setup && it.setup.by === f.idx && it.setup.kind === 'hipToss') yaw -= 1.3 * Math.min(1, it.setup.t / it.setup.dur); // da la espalda
+        f.tQuat.setFromAxisAngle(G.VY, yaw);
+        f.kRoot = 14; f.kPose = 12;
       }
     }
     this.ref.update(dt, this);

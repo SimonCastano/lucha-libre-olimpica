@@ -58,6 +58,7 @@ class HumanCtrl {
   constructor(scheme, padIndex) {
     this.s = SCHEMES[scheme]; this.scheme = scheme; this.pad = padIndex; this.human = true;
     this.out = { mx: 0, mz: 0, p: {}, h: {} };
+    this.flash = {}; this.moving = false; // para iluminar las teclas en pantalla
   }
   read(match, i, firstTick) {
     const o = this.out, s = this.s, K = IN.keys;
@@ -85,6 +86,9 @@ class HumanCtrl {
     }
     const len = Math.hypot(ix, iy);
     if (len > 1) { ix /= len; iy /= len; }
+    const now = performance.now();
+    for (const b in o.p) if (o.p[b]) this.flash[b] = now;
+    this.moving = len > 0.2;
     const ca = G.camAxes();
     o.mx = ca.rx * ix + ca.fx * iy;
     o.mz = ca.rz * ix + ca.fz * iy;

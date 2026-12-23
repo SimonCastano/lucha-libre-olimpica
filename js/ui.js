@@ -11,15 +11,15 @@ const RED = 0xc41e2a, BLUE = 0x1d4fc4;
 G.ROSTER = [
   ['Edilson Bedoya', 1, 0xc08a62, 0x15100c, 0.98, 0.95],
   ['Esteban Taborda', 1, 0xd9a47c, 0x2a1a10, 0.97, 1.0],
-  ['Esteban Martínez', 2, 0xe0b08a, 0x3b2414, 1.0, 0.92],
+  ['Esteban Martínez', 1, 0xe0b08a, 0x3b2414, 1.0, 0.92],
   ['Sebastián Tilano', 2, 0xb47a52, 0x0e0b09, 1.02, 0.9],
-  ['Simón Morales', 3, 0xd6a07a, 0x1a120c, 1.0, 0.96],
-  ['Iván Duque Arango', 3, 0xe6b893, 0x4a2c16, 1.04, 0.85],
+  ['Simón Morales', 2, 0xd6a07a, 0x1a120c, 1.0, 0.96],
+  ['Iván Duque Arango', 2, 0xe6b893, 0x4a2c16, 1.04, 0.85],
   ['Kevin Gómez', 3, 0xa86e48, 0x0b0b0b, 1.01, 0.98],
-  ['Johan Pino', 4, 0xc99266, 0x1a120c, 1.05, 0.88],
-  ['David Gutiérrez', 4, 0xdcaa84, 0x241811, 1.06, 0.84],
+  ['Johan Pino', 3, 0xc99266, 0x1a120c, 1.05, 0.88],
+  ['David Gutiérrez', 3, 0xdcaa84, 0x241811, 1.06, 0.84],
   ['Maicol Toro', 4, 0xb98258, 0x120d0a, 1.08, 0.8],
-  ['Andrés Muñoz', 5, 0xe2b48c, 0x2e1c10, 1.07, 0.86],
+  ['Andrés Muñoz', 4, 0xe2b48c, 0x2e1c10, 1.07, 0.86],
   ['Carlos Izquierdo', 5, 0xcf9a70, 0x15100c, 1.09, 0.8],
   ['Simón Castaño', 5, 0xc68e64, 0x14100c, 1.1, 0.82]
 ].map(([name, lv, skin, hair, build, voice]) => ({ name, country: 'Club de lucha', lv, look: { suit: BLUE, skin, hair, build }, voice }));
@@ -120,7 +120,7 @@ function renderControls() {
     ['Doble pierna · <i>en agarre:</i> lanzamiento de brazo', kb(s.a1)],
     ['Pierna simple · <i>en agarre:</i> cadera', kb(s.a2)],
     ['Agarre · <i>en agarre:</i> mejorar el agarre', kb(s.grab)],
-    ['Finta · <i>en agarre:</i> suplex', kb(s.a3)],
+    ['Finta · <i>en agarre:</i> suplex · <i>contra:</i> uchimata / suplex de espaldas', kb(s.a3)],
     ['Sprawl / bloquear / escapar', kb(s.def)]
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
   $('ctlBody').innerHTML = `
@@ -136,12 +136,19 @@ function renderControls() {
       <tr><td>Sprawl / bloquear</td><td><kbd>B</kbd></td></tr>
       <tr><td>Pausa</td><td><kbd>Start</kbd></td></tr></table></div>
     <div><h3>En el suelo</h3><table>
-      <tr><td>Arriba: giro de cintura</td><td>doble pierna</td></tr>
+      <tr><td>Arriba: giro de cintura (mantén una dirección para elegir el lado)</td><td>doble pierna + dirección</td></tr>
       <tr><td>Arriba: barrida de tobillos</td><td>pierna simple</td></tr>
-      <tr><td>Arriba: media nelson → tocado</td><td>finta / suplex</td></tr>
+      <tr><td>Arriba: media nelson → tocado (machaca)</td><td>finta / suplex</td></tr>
       <tr><td>Arriba: soltar y levantarse</td><td>agarre</td></tr>
       <tr><td>Abajo: escapar (machacar) y bloquear</td><td>sprawl</td></tr>
-      <tr><td>Abajo: reversión</td><td>doble pierna</td></tr></table></div>
+      <tr><td>Abajo: reversión</td><td>doble pierna</td></tr>
+      <tr><td>Abajo: contra el giro, haz base hacia la flecha</td><td>dirección</td></tr>
+      <tr><td>Abajo: contra la media nelson (machaca)</td><td>sprawl</td></tr></table></div>
+    <div><h3>Contraataques</h3><table>
+      <tr><td>Te lanzan cadera: cuando te da la espalda</td><td>suplex de espaldas (+4)</td></tr>
+      <tr><td>Te atacan las piernas</td><td>sprawl o uchimata (+4)</td></tr>
+      <tr><td>Derribo desde lejos: hay forcejeo, tiempo extra para defender</td><td></td></tr>
+      <tr><td>Retroceder sin atacar: aviso y luego periodo de actividad (30 s)</td><td></td></tr></table></div>
     <div><h3>Cámara y partida</h3><table>
       <tr><td>Cambiar plano</td><td><kbd>C</kbd></td></tr>
       <tr><td>Girar la cámara</td><td><kbd>Q</kbd> <kbd>E</kbd> o arrastrar con el ratón</td></tr>
@@ -190,51 +197,110 @@ const TIPS = s => [
   `${G.keyName(s.grab[0])}: agarre de cuello. Púlsalo otra vez para subir: underhook y luego body lock.`,
   `En agarre: ${G.keyName(s.a1[0])} brazo (+4), ${G.keyName(s.a2[0])} cadera con underhook (+4), ${G.keyName(s.a3[0])} suplex con body lock (+5).`,
   `Empuja al rival fuera del círculo de 9 m: cada salida vale 1 punto.`,
-  `En el suelo, encima: ${G.keyName(s.a1[0])} giro de cintura (+2), ${G.keyName(s.a2[0])} barrida, ${G.keyName(s.a3[0])} media nelson al tocado.`,
-  `Debajo: machaca ${G.keyName(s.def[0])} para escapar o bloquear, ${G.keyName(s.a1[0])} para la reversión.`,
+  `En el suelo, encima: ${G.keyName(s.a1[0])} + dirección = giro de cintura hacia ese lado (+2). ${G.keyName(s.a2[0])} barrida, ${G.keyName(s.a3[0])} media nelson.`,
+  `Debajo: si te giran, empuja hacia la flecha para hacer base. Contra la media nelson, machaca ${G.keyName(s.def[0])}.`,
+  `Si el rival entra de cadera, por un instante te da la espalda: ${G.keyName(s.a3[0])} = suplex de espaldas (+4).`,
+  `Si te atacan las piernas: ${G.keyName(s.def[0])} sprawl o ${G.keyName(s.a3[0])} uchimata. Si tira desde lejos hay forcejeo y más tiempo.`,
   `Tras una proyección el rival queda de espaldas: el medidor de tocado se llena solo. ¡Si lo llenas, ganas!`
 ];
 
+// Cada ayuda: [tecla, texto, activa, botón]. El botón permite iluminar la tecla al pulsarla.
 function hintsFor(m, i) {
   const f = m.f[i], o = m.f[1 - i], it = m.inter, c = f.ctrl;
   if (!c.human || m.phase !== 'live') return null;
   const K = b => c.label(b);
-  const mv = c.scheme === 'p2' ? '←↑↓→' : c.scheme === 'p1' ? 'WASD' : 'WASD';
+  const mv = c.scheme === 'p2' ? '←↑↓→' : 'WASD';
   if (!it) {
-    if (o.st === 'whiff') return [[K('a1'), '¡Pasar a la espalda!', 1]];
-    return [[mv, 'Moverse'], [K('a1'), 'Doble pierna'], [K('a2'), 'Pierna simple'], [K('grab'), 'Agarre'], [K('a3'), 'Finta'], [K('def'), 'Sprawl']];
+    if (o.st === 'whiff') return [[K('a1'), '¡Pasar a la espalda!', 1, 'a1']];
+    return [[mv, 'Moverse', 1, 'mv'], [K('a1'), 'Doble pierna', 1, 'a1'], [K('a2'), 'Pierna simple', 1, 'a2'], [K('grab'), 'Agarre', 1, 'grab'], [K('a3'), 'Finta', 1, 'a3'], [K('def'), 'Sprawl', 1, 'def']];
   }
   if (it.type === 'clinch') {
     const g = it.grip[f.idx];
-    return [[K('a1'), 'Brazo', g >= 1], [K('a2'), 'Cadera', g >= 2], [K('a3'), 'Suplex', g >= 3], [K('grab'), 'Mejorar agarre'], [K('def'), 'Bloquear'], [mv, 'Empujar / alejarse']];
+    if (it.setup && it.setup.by === o.idx && it.setup.kind === 'hipToss' && !it.setup.ctr)
+      return [[K('a3'), '¡Te da la espalda: SUPLEX!', 1, 'a3'], [K('def'), 'Bloquear', 1, 'def']];
+    return [[K('a1'), 'Brazo', g >= 1, 'a1'], [K('a2'), 'Cadera', g >= 2, 'a2'], [K('a3'), 'Suplex', g >= 3, 'a3'], [K('grab'), 'Mejorar agarre', 1, 'grab'], [K('def'), 'Bloquear', 1, 'def'], [mv, 'Empujar / alejarse', 1, 'mv']];
   }
   if (it.type === 'ground') {
-    if (it.top === f) return [[K('a1'), 'Giro de cintura'], [K('a2'), 'Barrida de tobillos'], [K('a3'), 'Media nelson'], [K('grab'), 'Levantarse']];
-    return [[K('def'), 'Machaca: escapar / bloquear', 1], [K('a1'), 'Reversión']];
+    const s = it.setup;
+    if (it.top === f) {
+      if (s && s.kind === 'halfNelson') return [[K('a3'), '¡MACHACA: aprieta la nelson!', 1, 'a3']];
+      return [[K('a1') + ' + ' + mv, 'Giro de cintura al lado', 1, 'a1'], [K('a2'), 'Barrida de tobillos', 1, 'a2'], [K('a3'), 'Media nelson', 1, 'a3'], [K('grab'), 'Levantarse', 1, 'grab']];
+    }
+    if (s && s.kind === 'gutWrench') return [[G.ui.arrowFor(G.latAxis(it.frame), s.side), '¡HAZ BASE HACIA ESE LADO!', 1, 'mv']];
+    if (s && s.kind === 'halfNelson') return [[K('def'), '¡MACHACA: resiste la nelson!', 1, 'def']];
+    return [[K('def'), 'Machaca: escapar / bloquear', 1, 'def'], [K('a1'), 'Reversión', 1, 'a1'], [mv, 'Base contra el giro', 1, 'mv']];
   }
   if (it.type === 'pin') {
-    if (it.top === f) return [[K('a1'), 'Machaca: aprieta el tocado', 1]];
-    return [[K('def'), '¡MACHACA PARA PUENTEAR!', 1]];
+    if (it.top === f) return [[K('a1'), 'Machaca: aprieta el tocado', 1, 'a1']];
+    return [[K('def'), '¡MACHACA PARA PUENTEAR!', 1, 'def']];
   }
   if (it.type === 'scramble') {
-    if (it.top === f) return [[K('a1'), '¡Pasar a la espalda!', 1]];
-    return [[K('def'), 'Recuperar posición', 1]];
+    if (it.top === f) return [[K('a1'), '¡Pasar a la espalda!', 1, 'a1']];
+    return [[K('def'), 'Recuperar posición', 1, 'def']];
   }
-  if (it.type === 'contact' && it.D === f) return [[K('def'), '¡SPRAWL!', 1]];
+  if (it.type === 'contact') {
+    if (it.D === f) return [[K('def'), '¡SPRAWL!', 1, 'def'], [K('a3'), 'Uchimata', 1, 'a3']];
+    if (it.far) return [[K('a1'), '¡Machaca: termina el derribo!', 1, 'a1']];
+  }
   return [];
 }
+// Flecha en pantalla para una dirección lateral del marco (según la cámara)
+UI.arrowFor = function (lat, side) {
+  const ca = G.camAxes(), vx = lat.x * side, vz = lat.z * side;
+  const r = vx * ca.rx + vz * ca.rz, fw = vx * ca.fx + vz * ca.fz;
+  return Math.abs(r) >= Math.abs(fw) ? (r > 0 ? '→' : '←') : (fw > 0 ? '↑' : '↓');
+};
 function renderHint(el, list, key) {
   const sig = list ? list.map(x => x.join('|')).join(';') : '';
   if (sig === key) return key;
-  el.innerHTML = (list || []).map(([k, t, on]) => `<span class="k ${on === false ? 'off' : ''}"><kbd>${esc(k)}</kbd> ${esc(t)}</span>`).join('');
+  el.innerHTML = (list || []).map(([k, t, on, b]) => `<span class="k ${on === false ? 'off' : ''}" data-b="${b || ''}"><kbd>${esc(k)}</kbd> ${esc(t)}</span>`).join('');
   el.style.visibility = list && list.length ? 'visible' : 'hidden';
+  el._keys = el.querySelectorAll('.k');
   return sig;
+}
+// Ilumina la tecla que se acaba de pulsar
+function flashHint(el, ctrl) {
+  if (!el._keys || !ctrl || !ctrl.human) return;
+  const now = performance.now();
+  for (const k of el._keys) {
+    const b = k.dataset.b;
+    const on = b === 'mv' ? ctrl.moving : (now - (ctrl.flash[b] || -1e9) < 170);
+    if (on !== k._on) { k._on = on; k.classList.toggle('hit', on); }
+  }
+}
+// Panel pequeño con el estado de la acción en curso
+function statusBox(m) {
+  const it = m.inter, el = $('act');
+  let html = '';
+  if (it && m.phase === 'live') {
+    const col = f => f.idx === 0 ? 'r' : 'b';
+    const bar = (cls, v, label) => `<div class="ab ${cls}"><span>${label}</span><div class="bar"><i style="width:${Math.round(Math.min(1, Math.max(0, v)) * 100)}%"></i></div></div>`;
+    if (it.type === 'ground') {
+      const s = it.setup;
+      if (s && s.kind === 'halfNelson') {
+        html = `<b>Media nelson</b>` + bar(col(it.top), s.cA, 'Aprieta') + bar(col(it.bot), s.cD, 'Resiste');
+      } else if (s && s.kind === 'gutWrench') {
+        const arrow = UI.arrowFor(G.latAxis(it.frame), s.side);
+        html = `<b>Giro de cintura <em>${arrow}</em></b>` + bar(col(it.bot), s.base / 0.1, 'Base');
+      } else {
+        html = `<b>Par terre</b>` + bar(col(it.bot), it.esc, 'Escape');
+      }
+    } else if (it.type === 'contact' && it.far) {
+      html = `<b>¡Forcejeo!</b>` + bar(col(it.A), it.t / it.grace, 'Derribo');
+    } else if (it.type === 'clinch' && it.setup) {
+      const s = it.setup, A = m.f[s.by];
+      const name = { armThrow: 'Brazo', hipToss: 'Cadera', suplex: 'Suplex' }[s.kind];
+      html = `<b>${name}${s.kind === 'hipToss' ? ' · da la espalda' : ''}</b>` + bar(col(A), s.t / s.dur, 'Carga');
+    }
+  }
+  if (el._h !== html) { el._h = html; el.innerHTML = html; el.classList.toggle('hidden', !html); }
 }
 
 UI.update = function (m, dt) {
   if (!m || m.demo) return;
   $('clk').textContent = m.train ? '∞' : fmt(m.clock);
-  $('per').textContent = m.train ? 'Entrenamiento' : (m.phase === 'break' ? 'Descanso' : 'Periodo ' + m.period);
+  $('per').textContent = m.train ? 'Entrenamiento' : m.phase === 'break' ? 'Descanso'
+    : m.actPer ? `Actividad ${m.f[m.actPer.idx].info.name.split(' ')[0]} ${Math.ceil(m.actPer.t)}s` : 'Periodo ' + m.period;
   hudEls.sR.textContent = m.score[0]; hudEls.sB.textContent = m.score[1];
   hudEls.stR.style.width = m.f[0].stam + '%'; hudEls.stB.style.width = m.f[1].stam + '%';
   hudEls.pR.forEach((e, k) => e.classList.toggle('on', m.passCalls[0] > k));
@@ -260,7 +326,9 @@ UI.update = function (m, dt) {
   } else pb.classList.add('hidden');
   // ayudas
   UI.lastHint[0] = renderHint($('hintL'), hintsFor(m, 0), UI.lastHint[0]);
-  if (m.mode === 'duo') UI.lastHint[1] = renderHint($('hintR'), hintsFor(m, 1), UI.lastHint[1]);
+  flashHint($('hintL'), m.f[0].ctrl);
+  if (m.mode === 'duo') { UI.lastHint[1] = renderHint($('hintR'), hintsFor(m, 1), UI.lastHint[1]); flashHint($('hintR'), m.f[1].ctrl); }
+  statusBox(m);
   // consejos de entrenamiento
   if (m.train) {
     UI.tipT -= dt;

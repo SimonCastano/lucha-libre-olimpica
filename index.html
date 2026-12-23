@@ -112,6 +112,13 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
 #grip .pip{display:flex;gap:3px}#grip .pip i{width:22px;height:8px;background:rgba(255,255,255,.15)}
 #grip .g.r .pip i.on{background:var(--red)}#grip .g.b .pip i.on{background:var(--blue)}
 
+#act{position:absolute;left:50%;bottom:clamp(150px,22vh,190px);transform:translateX(-50%);min-width:220px;padding:6px 12px 8px;background:rgba(6,10,22,.78);font:700 14px "Barlow Condensed",sans-serif;text-transform:uppercase;text-align:center}
+#act b{display:block;font-size:17px;letter-spacing:.03em}#act em{font-style:normal;color:var(--gold);font-size:20px}
+#act .ab{display:grid;grid-template-columns:60px 1fr;align-items:center;gap:8px;margin-top:4px;font-size:12px;opacity:.9}
+#act .bar{height:8px}#act .ab.r .bar i{background:var(--red)}#act .ab.b .bar i{background:var(--blue)}
+.hint .k kbd{transition:background .08s,color .08s,transform .08s}
+.hint .k.hit kbd{background:var(--gold);color:#141005;border-color:var(--gold);transform:scale(1.14)}
+.hint .k.hit{opacity:1!important}
 #pinbox{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(440px,86vw);text-align:center}
 #pinbox b{display:block;font:800 28px "Barlow Condensed",sans-serif;text-transform:uppercase;text-shadow:0 2px 8px #000}
 #pinbox .bar{height:14px;margin-top:6px}
@@ -167,6 +174,7 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
     <div class="meter r" id="mB"><div class="pas"><i></i><i></i></div><div class="bar"><i></i></div></div>
   </div>
   <div id="grip" class="hidden"></div>
+  <div id="act" class="hidden"></div>
   <div id="pinbox" class="hidden"><b>¡Tocado!</b><div class="bar fall"><i></i></div><div class="bar esc"><i></i></div><small></small></div>
   <div id="hintL" class="hint l"></div>
   <div id="hintR" class="hint r hidden"></div>
@@ -249,15 +257,15 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="js/rig.js?v=5"></script>
-<script src="js/poses.js?v=5"></script>
-<script src="js/moves.js?v=5"></script>
-<script src="js/audio.js?v=5"></script>
-<script src="js/arena.js?v=5"></script>
-<script src="js/input.js?v=5"></script>
-<script src="js/ai.js?v=5"></script>
-<script src="js/game.js?v=5"></script>
-<script src="js/ui.js?v=5"></script>
-<script src="js/main.js?v=5"></script>
+<script src="js/rig.js?v=6"></script>
+<script src="js/poses.js?v=6"></script>
+<script src="js/moves.js?v=6"></script>
+<script src="js/audio.js?v=6"></script>
+<script src="js/arena.js?v=6"></script>
+<script src="js/input.js?v=6"></script>
+<script src="js/ai.js?v=6"></script>
+<script src="js/game.js?v=6"></script>
+<script src="js/ui.js?v=6"></script>
+<script src="js/main.js?v=6"></script>
 </body>
 </html>

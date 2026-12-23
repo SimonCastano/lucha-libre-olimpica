@@ -157,6 +157,53 @@ M.throwCounter = {
   ]
 };
 
+// Giro de cintura hacia el otro lado (espejo del original). El primer y el último fotograma del
+// atacante se ajustan a la posición estándar de arriba, que siempre va a la derecha del defensor.
+(function () {
+  const src = M.gutWrench, mir = r => [-r[0], r[1], r[2], -r[3], r[4], -r[5], -r[6], r[7]];
+  const kf = src.kf.map((k, i) => {
+    const o = { t: k.t, a: i === 0 ? k.a.slice() : mir(k.a), d: i === 0 ? k.d.slice() : mir(k.d) };
+    if (k.ev) o.ev = k.ev;
+    return o;
+  });
+  const last = kf[kf.length - 1];
+  last.a = [0.75 + 0.3, 0.52, -0.32, -10, 0, 0, 0, 'topRide'];
+  last.d = [0.75, 0.52, 0, 0, 0, 0, 0, 'allFours'];
+  M.gutWrenchR = Object.assign({}, src, { kf, end: { type: 'ground', top: 'a', at: [0.75, 0], yaw: 0 } });
+})();
+
+// Contra del lanzamiento de cadera: el rival da la espalda y se le hace un suplex por detrás.
+// Aquí el atacante (a) es quien contraataca, con el rival de espaldas delante.
+M.backSuplex = {
+  label: 'Suplex de espaldas', pts: 4, dur: 1.85, slow: [0.38, 0.66], big: true,
+  end: { type: 'pin', top: 'a', at: [0, -1.1], yaw: 0 },
+  kf: [
+    { t: 0, a: [0, 0.82, 0, 0, 0, 0, 0, 'clinch2'], d: [0, 0.74, 0.4, 180, 0, 0, 180, 'hipIn'], ev: 'grip' },
+    { t: 0.15, a: [0, 0.66, 0.08, 0, -4, 0, 0, 'suplexDip'], d: [0, 0.84, 0.4, 180, 6, 0, 180, 'lifted'], ev: 'gruntA' },
+    { t: 0.32, a: [0, 0.88, 0.05, 0, -18, 0, 0, 'suplexLift'], d: [0, 1.22, 0.3, 180, -8, 0, 180, 'lifted'] },
+    { t: 0.5, a: [0, 0.78, -0.05, 0, -60, 0, 0, 'suplexArch'], d: [0, 1.6, -0.12, 180, 85, 0, 230, 'flying'], ev: 'whoosh' },
+    { t: 0.64, a: [0, 0.5, -0.15, 0, -95, 0, 0, 'archBridge'], d: [0, 1.15, -0.72, 180, 175, 0, 300, 'flying'] },
+    { t: 0.76, a: [0, 0.32, -0.25, 0, -98, 0, 0, 'archBridge'], d: [0, 0.17, -1.1, 180, 270, 0, 360, 'onBack'], ev: 'slamHuge' },
+    { t: 0.88, a: [0.25, 0.3, -0.55, 0, -90, 0, -90, 'onBack'], d: [0, 0.15, -1.1, 180, 270, 0, 360, 'onBack'] },
+    { t: 1, a: [0.36, 0.31, -0.8, -90, 72, 0, 0, 'pinTop'], d: [0, 0.15, -1.1, 180, 270, 0, 360, 'onBack'] }
+  ]
+};
+
+// Contra del derribo: uchimata. El atacante (a) es quien defendía el derribo; el rival llega agachado.
+M.uchimata = {
+  label: 'Uchimata', pts: 4, dur: 1.55, slow: [0.4, 0.62], big: true,
+  end: { type: 'pin', top: 'a', at: [-0.35, -0.57], yaw: 20 },
+  kf: [
+    { t: 0, a: [0, 0.84, 0, 0, 0, 0, 0, 'dlCaught'], d: [0, 0.5, 0.56, 180, 0, 0, 0, 'penetrate'], ev: 'grip' },
+    { t: 0.14, a: [-0.05, 0.74, 0.25, -100, 0, 0, 0, 'hipIn'], d: [0, 0.62, 0.55, 180, 15, 0, 0, 'overHip'], ev: 'gruntA' },
+    { t: 0.32, a: [-0.08, 0.66, 0.38, -170, 12, 0, 0, 'hipLoad'], d: [0.02, 1.0, 0.55, 180, 40, -10, 0, 'overHip'] },
+    { t: 0.5, a: [-0.08, 0.6, 0.4, -175, 24, -10, 0, 'hipThrow'], d: [-0.15, 1.25, 0.35, 190, 110, -35, 0, 'flying'], ev: 'whoosh' },
+    { t: 0.68, a: [-0.08, 0.56, 0.36, -175, 28, -10, 0, 'hipThrow'], d: [-0.3, 0.85, -0.15, 200, 200, -25, 0, 'flying'] },
+    { t: 0.8, a: [-0.05, 0.55, 0.3, -175, 22, 0, 0, 'hipThrow'], d: [-0.35, 0.17, -0.55, 200, 270, 0, 0, 'onBack'], ev: 'slamBig' },
+    { t: 1, a: [0.08, 0.31, -0.43, -70, 72, 0, 0, 'pinTop'], d: [-0.35, 0.15, -0.57, 200, 270, 0, 0, 'onBack'] }
+  ]
+};
+
 // Normaliza: resuelve poses en resultados cacheados
 for (const k in M) {
   M[k].key = k;
