@@ -7,20 +7,30 @@ const UI = (G.ui = {});
 const SAVE_KEY = 'lucha-freestyle-v1';
 
 const RED = 0xc41e2a, BLUE = 0x1d4fc4;
+// Rivales del torneo, de menor a mayor dificultad (lv = nivel de la IA)
 G.ROSTER = [
-  { name: 'Diego Morales', country: 'México', lv: 1, look: { suit: BLUE, skin: 0xc68e64, hair: 0x1a120c, build: 0.97 }, voice: 0.95 },
-  { name: 'Kenji Arata', country: 'Japón', lv: 2, look: { suit: BLUE, skin: 0xe3b58e, hair: 0x0b0b0b, build: 0.97 }, voice: 1.0 },
-  { name: 'Bruno Kessler', country: 'Alemania', lv: 3, look: { suit: BLUE, skin: 0xf0c8a6, hair: 0x7a4a22, build: 1.03 }, voice: 0.85 },
-  { name: 'Timur Aliyev', country: 'Azerbaiyán', lv: 4, look: { suit: BLUE, skin: 0xd8a57c, hair: 0x15100c, build: 1.06 }, voice: 0.8 },
-  { name: 'Aslan Bekmurzov', country: 'Kazajistán', lv: 5, look: { suit: BLUE, skin: 0xe2b48c, hair: 0x2a1a10, build: 1.1 }, voice: 0.78 }
-];
+  ['Edilson Bedoya', 1, 0xc08a62, 0x15100c, 0.98, 0.95],
+  ['Esteban Taborda', 1, 0xd9a47c, 0x2a1a10, 0.97, 1.0],
+  ['Esteban Martínez', 2, 0xe0b08a, 0x3b2414, 1.0, 0.92],
+  ['Sebastián Tilano', 2, 0xb47a52, 0x0e0b09, 1.02, 0.9],
+  ['Simón Morales', 3, 0xd6a07a, 0x1a120c, 1.0, 0.96],
+  ['Iván Duque Arango', 3, 0xe6b893, 0x4a2c16, 1.04, 0.85],
+  ['Kevin Gómez', 3, 0xa86e48, 0x0b0b0b, 1.01, 0.98],
+  ['Johan Pino', 4, 0xc99266, 0x1a120c, 1.05, 0.88],
+  ['David Gutiérrez', 4, 0xdcaa84, 0x241811, 1.06, 0.84],
+  ['Maicol Toro', 4, 0xb98258, 0x120d0a, 1.08, 0.8],
+  ['Andrés Muñoz', 5, 0xe2b48c, 0x2e1c10, 1.07, 0.86],
+  ['Carlos Izquierdo', 5, 0xcf9a70, 0x15100c, 1.09, 0.8],
+  ['Simón Castaño', 5, 0xc68e64, 0x14100c, 1.1, 0.82]
+].map(([name, lv, skin, hair, build, voice]) => ({ name, country: 'Club de lucha', lv, look: { suit: BLUE, skin, hair, build }, voice }));
+G.rivalFor = lv => { const c = G.ROSTER.filter(r => r.lv === lv); return c[Math.floor(Math.random() * c.length)]; };
 G.PLAYER_LOOK = { suit: RED, skin: 0xb9805a, hair: 0x14100c, build: 1.02 };
 G.P2_LOOK = { suit: BLUE, skin: 0xe0ac85, hair: 0x3b2414, build: 1.02 };
 
 /* ---------- Guardado ---------- */
 UI.save = { ladder: 0, opts: { music: 55, sfx: 85, period: 120, cam: 'auto', q: 'high' } };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) { UI.save.ladder = s.ladder | 0; Object.assign(UI.save.opts, s.opts || {}); } } catch (e) { /* sin almacenamiento */ }
-UI.persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(UI.save)); } catch (e) { /* ignorado */ } };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) { UI.save.ladder = s.lad13 | 0; Object.assign(UI.save.opts, s.opts || {}); } } catch (e) { /* sin almacenamiento */ }
+UI.persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ lad13: UI.save.ladder, opts: UI.save.opts })); } catch (e) { /* ignorado */ } };
 
 /* ---------- Pantallas ---------- */
 const SCREENS = ['menu', 'ladder', 'quick', 'controls', 'options', 'pause', 'result'];
@@ -62,7 +72,7 @@ UI.init = function () {
   $('diffList').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     G.audio.click();
     const lv = +b.dataset.lv;
-    const opp = G.ROSTER[lv - 1];
+    const opp = G.rivalFor(lv);
     G.startMatch({ mode: 'solo', kind: 'quick', level: lv, opp });
   }));
 };
@@ -91,7 +101,7 @@ function renderLadder() {
   $('ladderList').innerHTML = G.ROSTER.map((r, i) => {
     const cls = i < n ? 'done' : i === n ? 'next' : 'lock';
     const tag = i < n ? 'Ganado' : i === n ? 'Siguiente' : 'Bloqueado';
-    return `<div class="rung ${cls}"><div class="lv">${i + 1}</div><div><b>${esc(r.name)}</b><span>${esc(r.country)} · ${G.AI_LEVELS[r.lv].name}</span></div><i>${tag}</i></div>`;
+    return `<div class="rung ${cls}"><div class="lv">${i + 1}</div><div><b>${esc(r.name)}</b><span>Nivel ${r.lv} · ${G.AI_LEVELS[r.lv].name}</span></div><i>${tag}</i></div>`;
   }).join('');
   $('ladderGo').textContent = n >= G.ROSTER.length ? 'Defender el título' : 'Luchar';
 }

@@ -5,7 +5,7 @@ Juego 3D de lucha libre olímpica (estilo libre) que corre en el navegador. No h
 **Jugar:** https://simoncastano.github.io/lucha-libre-olimpica/
 
 ## Modos
-- **Torneo:** 5 rivales seguidos.
+- **Torneo:** 13 rivales del club, cada uno más fuerte. El último es Simón Castaño.
 - **Combate rápido:** contra el bot, con 6 niveles (de Entrenamiento a Campeón olímpico).
 - **2 jugadores:** en el mismo teclado o con mandos.
 - **Entrenamiento:** aprende cada técnica paso a paso.
