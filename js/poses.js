@@ -18,6 +18,13 @@ P.dejected = { h: 0.93, pel: [6, 0, 0], sp: [10, 0, 0], ch: [8, 0, 0], nk: [25, 
   lf: [0.13, 0.02], rf: [-0.13, -0.02], lh: [0.2, -0.02, 0.06], rh: [-0.2, -0.02, 0.06], let: 70, ret: 70 };
 P.refStand = { h: 0.97, pel: [2, 0, 0], sp: [3, 0, 0], nk: [5, 0, 0], lf: [0.13, 0.02], rf: [-0.13, -0.02],
   lu: [4, 0, 9], le: 14, ru: [4, 0, -9], re: 14 };
+// Personal de mesa y paramédicos
+P.judgeSit = { h: 0.5, pel: [0, 0, 0], sp: [6, 0, 0], ch: [4, 0, 0], nk: [6, 0, 0], hd: [4, 0, 0],
+  lf: [0.15, 0.44], rf: [-0.15, 0.42], lkt: 4, rkt: 4,
+  lh: [0.17, 0.27, 0.4], rh: [-0.15, 0.27, 0.42], let: 45, ret: 45 };
+P.judgeWrite = Object.assign({}, P.judgeSit, { sp: [12, 0, 0], ch: [8, 0, 0], nk: [18, 0, 0], rh: [-0.05, 0.27, 0.36], hd: [6, -12, 0] });
+P.medicHips = Object.assign({}, P.refStand, { lh: [0.2, 0.02, 0.02], rh: [-0.2, 0.02, 0.02], let: 70, ret: 70 });
+P.medicArms = Object.assign({}, P.refStand, { lh: [-0.1, 0.36, 0.17], rh: [0.1, 0.33, 0.15], let: 20, ret: 20 });
 P.refRed = Object.assign({}, P.refStand, { lu: [0, 0, 150], le: 8 });
 P.refBlue = Object.assign({}, P.refStand, { ru: [0, 0, -150], re: 8 });
 P.refBreak = Object.assign({}, P.refStand, { lu: [-80, 0, 20], le: 10, ru: [-80, 0, -20], re: 10 });

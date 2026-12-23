@@ -198,9 +198,105 @@ function buildArena(scene, hi) {
     const lamp = new T.Mesh(new T.CylinderGeometry(0.35, 0.45, 0.4, 16), new T.MeshBasicMaterial({ color: 0xfff6e8 }));
     lamp.position.set(Math.sin(a) * 2.2, 14.2, Math.cos(a) * 2.2); scene.add(lamp);
   }
-  // Mesa de jueces
-  const table = new T.Mesh(new T.BoxGeometry(4, 0.8, 0.8), new T.MeshStandardMaterial({ color: 0x1b2238, roughness: 0.6 }));
-  table.position.set(0, -0.25, -10.1); scene.add(table);
+  buildOfficials(scene);
+}
+
+/* ---------- Mesa de jueces y paramédicos ---------- */
+function buildOfficials(scene) {
+  const FLOOR = -0.65;
+  const box = (w, h, d, color, x, y, z, rough) => {
+    const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshStandardMaterial({ color, roughness: rough == null ? 0.6 : rough }));
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+  };
+  // Personaje estático: se posa y se fusiona en una malla por material (pocas llamadas de dibujo)
+  const person = (look, pose, x, z, yaw, glow) => {
+    const r = new G.Rig(look); const res = G.poseRes(pose);
+    r.apply(res); r.root.position.set(x, FLOOR + res.h, z); r.root.rotation.y = yaw;
+    r.root.updateMatrixWorld(true);
+    const groups = new Map();
+    r.root.traverse(m => {
+      if (!m.isMesh) return;
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      g.applyMatrix4(m.matrixWorld);
+      if (!groups.has(m.material)) groups.set(m.material, []);
+      groups.get(m.material).push(g);
+    });
+    const out = new T.Group();
+    for (const [mat, list] of groups) {
+      let n = 0; for (const g of list) n += g.attributes.position.count;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+      let o = 0;
+      for (const g of list) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; g.dispose(); }
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3));
+      if (glow) { mat.emissive = new T.Color(mat.color).multiplyScalar(glow); }
+      const mesh = new T.Mesh(geo, mat); mesh.receiveShadow = true; out.add(mesh);
+    }
+    scene.add(out); return { root: out };
+  };
+  // Mesa oficial frente a la colchoneta
+  const TZ = -7.75, TOP = FLOOR + 0.76;
+  box(3.8, 0.05, 0.78, 0x20283c, 0, TOP - 0.025, TZ - 0.05, 0.4);
+  const fc = document.createElement('canvas'); fc.width = 1024; fc.height = 192;
+  const f = fc.getContext('2d');
+  const g = f.createLinearGradient(0, 0, 1024, 0); g.addColorStop(0, '#0d2a6b'); g.addColorStop(0.5, '#173c8f'); g.addColorStop(1, '#0d2a6b');
+  f.fillStyle = g; f.fillRect(0, 0, 1024, 192);
+  f.fillStyle = '#f2c230'; f.fillRect(0, 170, 1024, 22);
+  f.font = '800 92px "Barlow Condensed", Arial Narrow, sans-serif'; f.textAlign = 'center'; f.textBaseline = 'middle';
+  f.fillStyle = '#ffffff'; f.fillText('MESA OFICIAL · JUECES', 512, 88);
+  const ftex = new T.CanvasTexture(fc); ftex.encoding = T.sRGBEncoding;
+  const front = new T.Mesh(new T.PlaneGeometry(3.8, 0.71), new T.MeshStandardMaterial({ map: ftex, roughness: 0.7 }));
+  front.position.set(0, FLOOR + 0.36, TZ + 0.34); front.receiveShadow = true; scene.add(front);
+  box(3.8, 0.71, 0.03, 0x0d1730, 0, FLOOR + 0.36, TZ + 0.325);
+  for (const sx of [-1.87, 1.87]) box(0.05, 0.71, 0.7, 0x0d1730, sx, FLOOR + 0.36, TZ - 0.05);
+  // Jueces sentados (el del centro es el jefe de mesa)
+  const judges = [
+    { x: -1.15, look: { ref: true, cuffs: false, shirt: 0x1c2740, pantsC: 0x141824, skin: 0xd9a27a, hair: 0x2b2b2b }, pose: 'judgeWrite' },
+    { x: 0, look: { ref: true, cuffs: false, shirt: 0x272c36, pantsC: 0x141824, skin: 0xc68e64, hair: 0x9a9a9a }, pose: 'judgeSit' },
+    { x: 1.15, look: { ref: true, cuffs: false, shirt: 0x1c2740, pantsC: 0x141824, skin: 0xe6b893, hair: 0x4a2c16 }, pose: 'judgeSit' }
+  ];
+  const tabletMat = new T.MeshStandardMaterial({ color: 0x1a1f2a, roughness: 0.4 });
+  const screenMat = new T.MeshBasicMaterial({ color: 0x7fa8ff });
+  for (const j of judges) {
+    const cz = TZ - 0.62;
+    box(0.46, 0.05, 0.44, 0x2a2f3a, j.x, FLOOR + 0.45, cz);              // asiento
+    box(0.46, 0.5, 0.05, 0x2a2f3a, j.x, FLOOR + 0.72, cz - 0.21);        // respaldo
+    for (const lx of [-0.2, 0.2]) for (const lz of [-0.19, 0.19]) box(0.03, 0.45, 0.03, 0x111318, j.x + lx, FLOOR + 0.225, cz + lz, 0.3);
+    j.rig = person(j.look, j.pose, j.x, cz + 0.02, 0);
+    // pantalla / tableta de puntuación
+    const scr = new T.Mesh(new T.BoxGeometry(0.34, 0.22, 0.015), tabletMat);
+    scr.position.set(j.x + 0.02, TOP + 0.12, TZ + 0.12); scr.rotation.x = -0.35; scene.add(scr);
+    const glow = new T.Mesh(new T.PlaneGeometry(0.3, 0.18), screenMat); glow.position.z = -0.009; glow.rotation.y = Math.PI; scr.add(glow);
+    box(0.36, 0.015, 0.2, 0x111318, j.x + 0.02, TOP + 0.008, TZ + 0.04, 0.3);
+  }
+  // Paleta de desafío y botellas
+  box(0.12, 0.2, 0.08, 0x2a7de1, 1.62, TOP + 0.1, TZ + 0.1, 0.2);
+  box(0.12, 0.2, 0.08, 0xd7263d, -1.62, TOP + 0.1, TZ + 0.1, 0.2);
+  G.judges = judges;
+
+  // Paramédicos en la esquina, con camilla y maletín
+  const MX = 7.75, MZ = 7.2;
+  const medic = { ref: true, cuffs: false, shirt: 0xc8322b, pantsC: 0x1d2a44, stripe: 0xf3f36a };
+  const face = (x, z) => Math.atan2(-x, -z);
+  G.medics = [
+    person(Object.assign({ skin: 0xd6a07a, hair: 0x1a120c }, medic), 'medicArms', 7.35, 7.85, face(7.35, 7.85) + 0.15, 0.22),
+    person(Object.assign({ skin: 0xb47a52, hair: 0x0e0b09, build: 1.05 }, medic), 'medicHips', 7.75, 6.7, face(7.75, 6.7) - 0.2, 0.22)
+  ];
+  // camilla plegada en el suelo
+  const st = new T.Group();
+  const frame = new T.MeshStandardMaterial({ color: 0xb9bec8, metalness: 0.7, roughness: 0.35 });
+  const fabric = new T.MeshStandardMaterial({ color: 0xe8692a, roughness: 0.8 });
+  const bed = new T.Mesh(new T.BoxGeometry(0.58, 0.06, 1.95), fabric); bed.position.y = 0.2; bed.castShadow = true; st.add(bed);
+  for (const sx of [-0.31, 0.31]) { const rail = new T.Mesh(new T.CylinderGeometry(0.022, 0.022, 2.25, 8), frame); rail.rotation.x = Math.PI / 2; rail.position.set(sx, 0.22, 0); st.add(rail); }
+  for (const sz of [-0.8, 0.8]) for (const sx of [-0.26, 0.26]) { const leg = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 0.2, 6), frame); leg.position.set(sx, 0.1, sz); st.add(leg); }
+  st.position.set(8.55, FLOOR, 7.15); scene.add(st);
+  // maletín con cruz
+  const bag = new T.Group();
+  const bagM = new T.Mesh(new T.BoxGeometry(0.46, 0.3, 0.26), new T.MeshStandardMaterial({ color: 0xc8322b, roughness: 0.6 })); bagM.position.y = 0.15; bagM.castShadow = true; bag.add(bagM);
+  const wm = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+  const c1 = new T.Mesh(new T.BoxGeometry(0.16, 0.05, 0.005), wm); c1.position.set(0, 0.16, 0.132); bag.add(c1);
+  const c2 = new T.Mesh(new T.BoxGeometry(0.05, 0.16, 0.005), wm); c2.position.set(0, 0.16, 0.132); bag.add(c2);
+  bag.position.set(8.15, FLOOR, 8.45); bag.rotation.y = face(MX, MZ); scene.add(bag);
 }
 
 function updateCrowd(t) {

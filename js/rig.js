@@ -195,10 +195,10 @@ class Rig {
     const ref = !!look.ref;
     const skin = new T.MeshStandardMaterial({ color: look.skin, roughness: 0.58, metalness: 0.0 });
     const suit = ref
-      ? new T.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.8 })
+      ? new T.MeshStandardMaterial({ color: look.shirt || 0xf2f2f2, roughness: 0.8 })
       : new T.MeshPhysicalMaterial({ color: look.suit, roughness: 0.5, metalness: 0.0, sheen: 0.5, sheenRoughness: 0.6, sheenColor: shade(look.suit, 1.3) });
     const trim = new T.MeshStandardMaterial({ color: look.trim || 0xffffff, roughness: 0.5 });
-    const pants = ref ? new T.MeshStandardMaterial({ color: 0x1b1d24, roughness: 0.75 }) : suit;
+    const pants = ref ? new T.MeshStandardMaterial({ color: look.pantsC || 0x1b1d24, roughness: 0.75 }) : suit;
     const shoe = new T.MeshStandardMaterial({ color: ref ? 0x111111 : (look.shoe || look.suit), roughness: 0.45, metalness: 0.05 });
     const sole = new T.MeshStandardMaterial({ color: 0xf1f1f1, roughness: 0.7 });
     const hair = new T.MeshStandardMaterial({ color: look.hair || 0x1a120c, roughness: 0.9 });
@@ -241,7 +241,14 @@ class Rig {
     if (!ref) { // franja lateral de la malla
       ell(trim, 0.012, 0.15, 0.06, 0.183, 0.09, 0, 'chest');
       ell(trim, 0.012, 0.15, 0.06, -0.183, 0.09, 0, 'chest');
-    } else {
+    } else if (look.stripe) { // bandas reflectivas (paramédicos)
+      const st = new T.MeshStandardMaterial({ color: look.stripe, roughness: 0.35, emissive: look.stripe, emissiveIntensity: 0.15 });
+      ell(st, 0.19 * B, 0.022, 0.125, 0, 0.02, 0, 'chest');
+      ell(st, 0.07, 0.03, 0.07, 0, -0.03, 0, 'uArmL'); ell(st, 0.07, 0.03, 0.07, 0, -0.03, 0, 'uArmR');
+      ell(st, 0.064, 0.02, 0.064, 0, -0.3, 0, 'shinL'); ell(st, 0.064, 0.02, 0.064, 0, -0.3, 0, 'shinR');
+      const cr = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+      ell(cr, 0.008, 0.05, 0.016, 0, -0.06, 0, 'uArmL'); ell(cr, 0.008, 0.016, 0.05, 0, -0.06, 0, 'uArmL');
+    } else if (look.cuffs !== false) {
       // puños rojo / azul del árbitro
       const rc = new T.MeshStandardMaterial({ color: 0xd7263d, roughness: 0.6 });
       const bc = new T.MeshStandardMaterial({ color: 0x1f5fd6, roughness: 0.6 });
