@@ -56,13 +56,39 @@ UI.init = function () {
   // opciones
   const o = UI.save.opts;
   $('optMusic').value = o.music; $('optSfx').value = o.sfx;
-  const vol = () => { o.music = +$('optMusic').value; o.sfx = +$('optSfx').value; G.audio.setVolumes(o.music / 100, o.sfx / 100); UI.persist(); };
+  const applyVol = () => {
+    G.audio.setVolumes(o.musicOff ? 0 : o.music / 100, o.sfxOff ? 0 : o.sfx / 100);
+    document.querySelectorAll('[data-snd] button').forEach(b => {
+      const off = !!o[b.dataset.k];
+      b.classList.toggle('mute', off); b.setAttribute('aria-pressed', String(!off));
+      b.querySelector('i').textContent = off ? 'Apagada' : 'Encendida';
+      if (b.dataset.k === 'sfxOff') b.querySelector('i').textContent = off ? 'Apagados' : 'Encendidos';
+    });
+    $('snd').classList.toggle('off', !!(o.musicOff && o.sfxOff));
+  };
+  const vol = () => { o.music = +$('optMusic').value; o.sfx = +$('optSfx').value; applyVol(); UI.persist(); };
+  // Botón flotante de sonido (sin robar el foco, para que Espacio siga siendo una tecla del juego)
+  const keepFocus = e => e.preventDefault();
+  $('sndBtn').addEventListener('mousedown', keepFocus);
+  $('sndBtn').addEventListener('click', e => {
+    const open = !$('snd').classList.contains('open');
+    $('snd').classList.toggle('open', open); $('sndBtn').setAttribute('aria-expanded', String(open)); e.currentTarget.blur();
+  });
+  document.querySelectorAll('[data-snd] button').forEach(b => {
+    b.addEventListener('mousedown', keepFocus);
+    b.addEventListener('click', () => {
+      const k = b.dataset.k; o[k] = !o[k]; applyVol(); UI.persist(); b.blur();
+      if (!o.sfxOff) G.audio.click();
+      UI.toast((k === 'musicOff' ? 'Música ' : 'Efectos ') + (o[k] ? 'apagados' : 'encendidos').replace(/os$/, k === 'musicOff' ? 'a' : 'os'));
+    });
+  });
+  document.addEventListener('pointerdown', e => { if (!$('snd').contains(e.target)) { $('snd').classList.remove('open'); $('sndBtn').setAttribute('aria-expanded', 'false'); } });
   $('optMusic').addEventListener('input', vol); $('optSfx').addEventListener('input', vol);
   seg('optPeriod', String(o.period), v => { o.period = +v; });
   seg('optCam', o.cam, v => { o.cam = v; G.cam.mode = v; });
   seg('optQ', o.q, v => { o.q = v; UI.toast('Se aplicará al recargar la página'); });
   G.cam.mode = o.cam;
-  G.audio.setVolumes(o.music / 100, o.sfx / 100);
+  applyVol();
   renderControls();
   // dificultad
   $('diffList').innerHTML = [1, 2, 3, 4, 5].map(l => {

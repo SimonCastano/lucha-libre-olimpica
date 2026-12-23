@@ -131,6 +131,20 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
 .hint .k{white-space:nowrap}.hint .k.off{opacity:.35}
 .hint kbd{font-size:13px;min-width:22px;padding:0 6px}
 #cam{position:absolute;top:92px;right:16px;font:600 14px "Barlow Condensed",sans-serif;opacity:.65;text-transform:uppercase}
+#snd{position:absolute;top:116px;right:14px;pointer-events:auto;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:12}
+#snd>button,.sndOpts button{display:flex;align-items:center;gap:8px;border:0;cursor:pointer;color:var(--ink);background:rgba(8,12,24,.72);backdrop-filter:blur(4px);font:700 15px "Barlow Condensed",sans-serif;text-transform:uppercase}
+#snd>button{width:40px;height:40px;justify-content:center;border-radius:50%;padding:0;opacity:.8}
+#snd>button:hover,#snd>button:focus-visible{opacity:1;outline:2px solid var(--gold);outline-offset:1px}
+#snd svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#snd.off>button{color:#ff6b6b}
+#snd.off .w{display:none}#snd.off .x{display:inline!important}
+.sndOpts{display:flex;flex-direction:column;gap:4px}
+#snd .sndOpts{display:none}#snd.open .sndOpts{display:flex}
+.sndOpts button{min-height:38px;padding:0 14px;border-left:3px solid var(--gold);justify-content:space-between;min-width:150px}
+.sndOpts button i{font-style:normal;opacity:.9}
+.sndOpts button.mute{border-left-color:#ff6b6b;opacity:.75}
+#pause .sndOpts{flex-direction:row;justify-content:center;margin:4px 0 14px;flex-wrap:wrap}
+#pause .sndOpts button{min-height:44px;font-size:17px}
 #cam2{position:absolute;top:16px;left:16px;font:600 14px "Barlow Condensed",sans-serif;opacity:.65;text-transform:uppercase}
 
 #msg{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
@@ -179,6 +193,8 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
   <div id="hintL" class="hint l"></div>
   <div id="hintR" class="hint r hidden"></div>
   <div id="cam"></div>
+  <div id="snd"><button id="sndBtn" tabindex="-1" aria-label="Sonido" aria-expanded="false" title="Sonido"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16 9l6 6M22 9l-6 6" style="display:none"/></svg></button>
+    <div class="sndOpts" data-snd><button data-k="musicOff" tabindex="-1">Música <i></i></button><button data-k="sfxOff" tabindex="-1">Efectos <i></i></button></div></div>
   <div id="msg"></div>
   <div id="toast"></div>
   <div id="tip" class="hidden"></div>
@@ -245,6 +261,7 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
 
 <div id="pause" class="screen hidden"><div class="panel">
   <h2>Pausa</h2>
+  <div class="sndOpts" data-snd><button data-k="musicOff">Música <i></i></button><button data-k="sfxOff">Efectos <i></i></button></div>
   <div class="row" style="flex-direction:column"><button class="btn" id="pResume">Continuar</button><button class="btn ghost" id="pControls">Controles</button><button class="btn ghost" id="pQuit">Salir al menú</button></div>
 </div></div>
 
@@ -257,15 +274,15 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="js/rig.js?v=7"></script>
-<script src="js/poses.js?v=7"></script>
-<script src="js/moves.js?v=7"></script>
-<script src="js/audio.js?v=7"></script>
-<script src="js/arena.js?v=7"></script>
-<script src="js/input.js?v=7"></script>
-<script src="js/ai.js?v=7"></script>
-<script src="js/game.js?v=7"></script>
-<script src="js/ui.js?v=7"></script>
-<script src="js/main.js?v=7"></script>
+<script src="js/rig.js?v=8"></script>
+<script src="js/poses.js?v=8"></script>
+<script src="js/moves.js?v=8"></script>
+<script src="js/audio.js?v=8"></script>
+<script src="js/arena.js?v=8"></script>
+<script src="js/input.js?v=8"></script>
+<script src="js/ai.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
+<script src="js/ui.js?v=8"></script>
+<script src="js/main.js?v=8"></script>
 </body>
 </html>
