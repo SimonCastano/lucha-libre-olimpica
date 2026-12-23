@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lucha Libre Olímpica</title>
+<meta name="claude:search" content="Juego 3D de lucha libre olímpica estilo libre (freestyle) para el navegador. Se lucha contra un bot con varios niveles o contra otra persona en el mismo teclado: derribos a doble pierna y pierna simple, sprawl, lanzamientos de brazo y cadera, suplex, giros de cintura y tocados. Arena con colchoneta reglamentaria, cámara diagonal giratoria, música y efectos de sonido generados por código.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--red:#d7263d;--red2:#8e1020;--blue:#1f5fd6;--blue2:#0d2e78;--gold:#f2c230;--ink:#f4f6fb;--bg:#070b16;--panel:rgba(8,13,28,.86);--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%)}
+.hidden{display:none!important}
+h1,h2,h3,.cond{font-family:"Barlow Condensed",Barlow,sans-serif}
+button{font:inherit;color:inherit}
+
+/* ---------- loading ---------- */
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:50}
+#loading div{font:700 28px "Barlow Condensed",sans-serif;letter-spacing:.02em}
+#loading small{display:block;font:500 15px Barlow,sans-serif;opacity:.7;margin-top:6px;text-align:center}
+
+/* ---------- screens ---------- */
+.screen{position:fixed;inset:0;display:flex;z-index:20}
+#menu{align-items:stretch}
+#menu .side{width:min(520px,100%);padding:clamp(24px,5vh,56px) clamp(20px,4vw,56px);background:linear-gradient(90deg,rgba(5,8,18,.94) 0%,rgba(5,8,18,.82) 70%,rgba(5,8,18,0) 100%);display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.title{margin:0 0 4px;font:800 clamp(40px,6.2vw,64px)/.92 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.title span{display:block;color:var(--gold)}
+.sub{margin:0 0 22px;opacity:.78;font-size:17px;max-width:34ch}
+.mbtn{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:10px 18px;border:0;border-left:5px solid transparent;background:rgba(255,255,255,.06);font:700 23px "Barlow Condensed",sans-serif;text-transform:uppercase;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.mbtn small{margin-left:auto;font:500 14px Barlow,sans-serif;text-transform:none;opacity:.65}
+.mbtn:hover,.mbtn:focus-visible,.mbtn.sel{background:rgba(255,255,255,.14);border-left-color:var(--gold);outline:none;transform:translateX(4px)}
+.mbtn.red{border-left-color:var(--red)}.mbtn.blue{border-left-color:var(--blue)}
+.foot{margin-top:auto;padding-top:18px;font-size:14px;opacity:.6}
+
+.panel{margin:auto;width:min(980px,94vw);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);padding:clamp(18px,3vw,34px);backdrop-filter:blur(6px)}
+.panel h2{margin:0 0 6px;font:800 40px/1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.panel p.lead{margin:0 0 18px;opacity:.75}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{min-height:48px;padding:10px 22px;border:0;background:var(--gold);color:#141005;font:800 20px "Barlow Condensed",sans-serif;text-transform:uppercase;cursor:pointer}
+.btn.ghost{background:rgba(255,255,255,.1);color:var(--ink)}
+.btn:hover,.btn:focus-visible{filter:brightness(1.12);outline:2px solid #fff;outline-offset:2px}
+
+.ladder{display:grid;gap:8px}
+.rung{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:14px;padding:10px 14px;background:rgba(255,255,255,.05);border-left:5px solid #555}
+.rung.done{border-left-color:#3fbf6f;opacity:.75}.rung.next{border-left-color:var(--gold);background:rgba(242,194,48,.12)}.rung.lock{opacity:.45}
+.rung .lv{font:800 30px "Barlow Condensed",sans-serif;text-align:center}
+.rung b{font:700 22px "Barlow Condensed",sans-serif;display:block}
+.rung span{font-size:14px;opacity:.75}
+.rung i{font-style:normal;font:700 15px "Barlow Condensed",sans-serif;text-transform:uppercase;opacity:.85}
+
+.diff{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.diff button{min-height:92px;padding:12px;border:0;background:rgba(255,255,255,.07);text-align:left;cursor:pointer;border-top:4px solid var(--c,#888)}
+.diff button b{display:block;font:800 26px "Barlow Condensed",sans-serif}
+.diff button span{font-size:14px;opacity:.75}
+.diff button:hover,.diff button:focus-visible{background:rgba(255,255,255,.15);outline:2px solid #fff}
+
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.ctl h3{margin:0 0 8px;font:700 22px "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--gold)}
+.ctl table{width:100%;border-collapse:collapse;font-size:15px}
+.ctl td{padding:5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.ctl td:first-child{width:44%;padding-right:10px}
+kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;border:1px solid rgba(255,255,255,.35);border-bottom-width:3px;border-radius:5px;font:700 14px Barlow,sans-serif;text-align:center;background:rgba(255,255,255,.08)}
+.rules{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.rules div{padding:10px 12px;background:rgba(255,255,255,.05)}
+.rules b{display:block;font:800 30px "Barlow Condensed",sans-serif;color:var(--gold);line-height:1}
+.rules span{font-size:14px;opacity:.85}
+
+.opt{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:12px 18px;align-items:center}
+.opt label{font:700 19px "Barlow Condensed",sans-serif;text-transform:uppercase}
+.opt input[type=range]{width:100%;accent-color:var(--gold);height:28px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;padding:6px 16px;border:0;background:rgba(255,255,255,.08);cursor:pointer;font:700 17px "Barlow Condensed",sans-serif}
+.seg button.on{background:var(--gold);color:#141005}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+.board{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);width:min(860px,96vw);filter:drop-shadow(0 6px 18px rgba(0,0,0,.5))}
+.side-b{display:flex;align-items:stretch;min-height:58px}
+.side-b .nm{flex:1;display:flex;flex-direction:column;justify-content:center;padding:4px 14px;background:rgba(8,12,24,.92);overflow:hidden}
+.side-b .nm b{font:700 clamp(17px,2.2vw,23px)/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-b .nm span{font-size:13px;opacity:.7;white-space:nowrap}
+.side-b .sc{min-width:68px;display:grid;place-items:center;font:800 44px/1 "Barlow Condensed",sans-serif}
+#bR .sc{background:var(--red)}#bB .sc{background:var(--blue)}
+#bR .nm{border-left:5px solid var(--red);text-align:left}
+#bB{flex-direction:row-reverse}#bB .nm{border-right:5px solid var(--blue);text-align:right}
+.clock{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:112px;padding:2px 12px;background:#05070d;border-inline:1px solid var(--line)}
+.clock b{font:800 34px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.clock span{font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.04em;opacity:.75;text-transform:uppercase}
+.meters{position:absolute;top:76px;left:50%;transform:translateX(-50%);width:min(860px,96vw);display:grid;grid-template-columns:1fr 1fr;gap:132px}
+.meter{display:flex;align-items:center;gap:8px}
+.meter.r{flex-direction:row-reverse}
+.bar{flex:1;height:7px;background:rgba(0,0,0,.55);overflow:hidden;border:1px solid rgba(255,255,255,.12)}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#46d38a,#c7f36b);transition:width .15s}
+.meter.r .bar i{margin-left:auto}
+.pas{display:flex;gap:3px}.pas i{width:13px;height:13px;border-radius:50%;background:rgba(255,255,255,.15);font:700 9px/13px Barlow;text-align:center;font-style:normal}
+.pas i.on{background:var(--gold);color:#000}
+
+#grip{position:absolute;left:50%;bottom:clamp(88px,15vh,130px);transform:translateX(-50%);display:flex;gap:28px;font:700 16px "Barlow Condensed",sans-serif;text-transform:uppercase}
+#grip .g{display:flex;align-items:center;gap:8px;padding:6px 12px;background:rgba(8,12,24,.8)}
+#grip .pip{display:flex;gap:3px}#grip .pip i{width:22px;height:8px;background:rgba(255,255,255,.15)}
+#grip .g.r .pip i.on{background:var(--red)}#grip .g.b .pip i.on{background:var(--blue)}
+
+#pinbox{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(440px,86vw);text-align:center}
+#pinbox b{display:block;font:800 28px "Barlow Condensed",sans-serif;text-transform:uppercase;text-shadow:0 2px 8px #000}
+#pinbox .bar{height:14px;margin-top:6px}
+#pinbox .bar.fall i{background:linear-gradient(90deg,#ff9a3c,#ff3b3b)}
+#pinbox .bar.esc i{background:linear-gradient(90deg,#68b8ff,#bfe3ff)}
+#pinbox small{display:block;margin-top:6px;font:700 17px "Barlow Condensed",sans-serif;opacity:.9;text-shadow:0 2px 6px #000}
+
+.hint{position:absolute;bottom:14px;max-width:min(560px,47vw);display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 12px;background:rgba(6,10,22,.78);font:600 15px "Barlow Condensed",sans-serif;letter-spacing:.01em;border-top:3px solid var(--red)}
+.hint.l{left:14px}.hint.r{right:14px;justify-content:flex-end;border-top-color:var(--blue)}
+.hint .k{white-space:nowrap}.hint .k.off{opacity:.35}
+.hint kbd{font-size:13px;min-width:22px;padding:0 6px}
+#cam{position:absolute;top:16px;right:16px;font:600 14px "Barlow Condensed",sans-serif;opacity:.65;text-transform:uppercase}
+#cam2{position:absolute;top:16px;left:16px;font:600 14px "Barlow Condensed",sans-serif;opacity:.65;text-transform:uppercase}
+
+#msg{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+#msg .m{font:800 clamp(38px,7vw,84px)/.95 "Barlow Condensed",sans-serif;text-transform:uppercase;text-shadow:0 4px 24px rgba(0,0,0,.6);animation:pop .9s ease-out both}
+#msg .m small{display:block;font:700 clamp(18px,2.6vw,28px) "Barlow Condensed",sans-serif;opacity:.95;margin-top:6px}
+#msg .m.red{color:#ff5a6c}#msg .m.blue{color:#6c9dff}#msg .m.gold{color:var(--gold)}
+#toast{position:absolute;left:50%;top:68%;transform:translateX(-50%);font:700 22px "Barlow Condensed",sans-serif;text-transform:uppercase;text-shadow:0 2px 10px #000;opacity:0;transition:opacity .2s}
+#toast.on{opacity:1}
+@keyframes pop{0%{transform:scale(.6);opacity:0}15%{transform:scale(1.08);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.02)}}
+#tip{position:absolute;left:50%;top:116px;transform:translateX(-50%);width:min(620px,92vw);padding:10px 16px;background:rgba(242,194,48,.94);color:#141005;font:700 18px "Barlow Condensed",sans-serif;text-align:center}
+
+#pause .panel,#result .panel{width:min(560px,94vw);text-align:center}
+#result h2{font-size:clamp(46px,8vw,72px)}
+#result .final{display:flex;justify-content:center;align-items:center;gap:18px;margin:10px 0 6px;font:800 64px/1 "Barlow Condensed",sans-serif}
+#result .final .r{color:#ff5a6c}#result .final .b{color:#6c9dff}
+#result .row{justify-content:center}
+.stats{margin:10px auto 0;font-size:15px;opacity:.85;max-width:44ch}
+
+@media (max-width:700px){
+ .meters{gap:118px}.hint{max-width:94vw;left:3vw!important;right:auto!important}.hint.r{bottom:64px}
+ #menu .side{background:rgba(5,8,18,.9)}
+}
+@media (prefers-reduced-motion:reduce){#msg .m{animation-duration:.01s}.mbtn{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="vig"></div>
+
+<div id="loading"><div>Preparando la arena…<small id="loadmsg">Cargando motor 3D</small></div></div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="board">
+    <div class="side-b" id="bR"><div class="nm"><b>Rojo</b><span></span></div><div class="sc">0</div></div>
+    <div class="clock"><b id="clk">2:00</b><span id="per">Periodo 1</span></div>
+    <div class="side-b" id="bB"><div class="nm"><b>Azul</b><span></span></div><div class="sc">0</div></div>
+  </div>
+  <div class="meters">
+    <div class="meter" id="mR"><div class="pas"><i></i><i></i></div><div class="bar"><i></i></div></div>
+    <div class="meter r" id="mB"><div class="pas"><i></i><i></i></div><div class="bar"><i></i></div></div>
+  </div>
+  <div id="grip" class="hidden"></div>
+  <div id="pinbox" class="hidden"><b>¡Tocado!</b><div class="bar fall"><i></i></div><div class="bar esc"><i></i></div><small></small></div>
+  <div id="hintL" class="hint l"></div>
+  <div id="hintR" class="hint r hidden"></div>
+  <div id="cam"></div>
+  <div id="msg"></div>
+  <div id="toast"></div>
+  <div id="tip" class="hidden"></div>
+</div>
+
+<!-- MENU -->
+<div id="menu" class="screen hidden">
+  <div class="side">
+    <h1 class="title">Lucha libre<span>olímpica</span></h1>
+    <p class="sub">Estilo libre. Derribos, sprawl, proyecciones y tocados sobre la colchoneta.</p>
+    <button class="mbtn red" data-go="ladder">Torneo<small>1 jugador · 5 rivales</small></button>
+    <button class="mbtn" data-go="quick">Combate rápido<small>elige el nivel</small></button>
+    <button class="mbtn blue" data-go="duo">2 jugadores<small>mismo teclado o mandos</small></button>
+    <button class="mbtn" data-go="train">Entrenamiento<small>rival sin resistencia</small></button>
+    <button class="mbtn" data-go="controls">Controles y reglas</button>
+    <button class="mbtn" data-go="options">Opciones</button>
+    <div class="foot">Ratón: arrastra para girar la cámara · rueda para zoom · <kbd>C</kbd> cambia el plano</div>
+  </div>
+</div>
+
+<div id="ladder" class="screen hidden"><div class="panel">
+  <h2>Torneo</h2><p class="lead">Cinco combates, cada rival más fuerte. Tu progreso se guarda en este navegador.</p>
+  <div class="ladder" id="ladderList"></div>
+  <div class="row"><button class="btn" id="ladderGo">Luchar</button><button class="btn ghost" id="ladderReset">Reiniciar torneo</button><button class="btn ghost" data-back>Volver</button></div>
+</div></div>
+
+<div id="quick" class="screen hidden"><div class="panel">
+  <h2>Combate rápido</h2><p class="lead">Elige la dificultad del rival.</p>
+  <div class="diff" id="diffList"></div>
+  <div class="row"><button class="btn ghost" data-back>Volver</button></div>
+</div></div>
+
+<div id="controls" class="screen hidden"><div class="panel">
+  <h2>Controles y reglas</h2><p class="lead">Los botones cambian de función según la posición: de pie, en agarre o en el suelo.</p>
+  <div class="ctl" id="ctlBody"></div>
+  <div class="rules">
+    <div><b>1</b><span>Salida: el rival pisa fuera del círculo de 9 m.</span></div>
+    <div><b>2</b><span>Derribo, pasada a la espalda, exposición (giro de cintura, barrida), contraataque.</span></div>
+    <div><b>4</b><span>Lanzamiento de brazo o de cadera que deja al rival de espaldas.</span></div>
+    <div><b>5</b><span>Suplex de gran amplitud.</span></div>
+    <div><b>10</b><span>Ventaja de 10 puntos: victoria por superioridad técnica.</span></div>
+    <div><b>Tocado</b><span>Espalda del rival contra la colchoneta hasta llenar el medidor: victoria inmediata.</span></div>
+  </div>
+  <div class="row"><button class="btn ghost" data-back>Volver</button></div>
+</div></div>
+
+<div id="options" class="screen hidden"><div class="panel">
+  <h2>Opciones</h2><p class="lead">Se guardan automáticamente.</p>
+  <div class="opt">
+    <label for="optMusic">Música</label><input id="optMusic" type="range" min="0" max="100" step="1">
+    <label for="optSfx">Efectos</label><input id="optSfx" type="range" min="0" max="100" step="1">
+    <label>Duración del periodo</label><div class="seg" id="optPeriod"><button data-v="60">1:00</button><button data-v="120">2:00</button><button data-v="180">3:00 (oficial)</button></div>
+    <label>Cámara</label><div class="seg" id="optCam"><button data-v="auto">Transmisión</button><button data-v="diag">Diagonal fija</button><button data-v="top">Cenital</button></div>
+    <label>Calidad</label><div class="seg" id="optQ"><button data-v="high">Alta</button><button data-v="low">Rendimiento</button></div>
+  </div>
+  <div class="row"><button class="btn ghost" data-back>Volver</button></div>
+</div></div>
+
+<div id="pause" class="screen hidden"><div class="panel">
+  <h2>Pausa</h2>
+  <div class="row" style="flex-direction:column"><button class="btn" id="pResume">Continuar</button><button class="btn ghost" id="pControls">Controles</button><button class="btn ghost" id="pQuit">Salir al menú</button></div>
+</div></div>
+
+<div id="result" class="screen hidden"><div class="panel">
+  <h2 id="resTitle">Victoria</h2>
+  <div id="resMethod" class="cond" style="font:700 24px 'Barlow Condensed';text-transform:uppercase;opacity:.85"></div>
+  <div class="final"><span class="r" id="resR">0</span><span>–</span><span class="b" id="resB">0</span></div>
+  <div class="stats" id="resStats"></div>
+  <div class="row" id="resBtns"></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/poses.js"></script>
+<script src="js/moves.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/input.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
