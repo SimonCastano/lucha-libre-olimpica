@@ -7,16 +7,15 @@ tasks.register('copyWeb', Copy) {
         include 'index.html', 'js/**'
         exclude 'js/dev*'
     }
+    // Three.js r149 dentro de la app: funciona sin internet
+    from(rootProject.file('vendor/three.min.js')) { into 'js' }
     into webOut.map { it.dir('www') }
     filteringCharset = 'UTF-8'
     filesMatching('index.html') {
-        // sin ?v= (los assets no admiten parámetros) y Three.js local si existe, si no desde internet
+        // sin ?v= (los assets no admiten parámetros) y Three.js desde los assets
         filter { String line ->
             line = line.replaceAll(/\.js\?v=\d+"/, '.js"')
-            if (line.contains('cdn.jsdelivr.net/npm/three@')) {
-                line = '<script src="js/three.min.js"></script>\n' +
-                       '<script>window.THREE||document.write(\'<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><\\/script>\')</script>'
-            }
+            if (line.contains('cdn.jsdelivr.net/npm/three@')) line = '<script src="js/three.min.js"></script>'
             line
         }
     }
