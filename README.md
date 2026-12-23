@@ -31,4 +31,11 @@ También funciona con mandos (A, X, Y, B, LB/RB).
 Estilo libre olímpico: derribos de 2 puntos, proyecciones de 4 y 5, punto por salida, pasividad,
 superioridad técnica a 10 puntos y victoria inmediata por tocado.
 
+## Autor
+Hecho por **Simón Castaño**.
+
+- Instagram de artes marciales: [@simon.castano.r](https://www.instagram.com/simon.castano.r/)
+- Instagram profesional: [@simoncastano_](https://www.instagram.com/simoncastano_/)
+- LinkedIn: [simoncastano](https://www.linkedin.com/in/simoncastano/)
+
 Hecho con Three.js; gráficos, música y sonidos generados por código.

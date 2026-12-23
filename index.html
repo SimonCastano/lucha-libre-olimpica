@@ -34,6 +34,7 @@ button{font:inherit;color:inherit}
 .mbtn small{margin-left:auto;font:500 14px Barlow,sans-serif;text-transform:none;opacity:.65}
 .mbtn:hover,.mbtn:focus-visible,.mbtn.sel{background:rgba(255,255,255,.14);border-left-color:var(--gold);outline:none;transform:translateX(4px)}
 .mbtn.red{border-left-color:var(--red)}.mbtn.blue{border-left-color:var(--blue)}
+#menu .side{padding-bottom:calc(clamp(24px,5vh,56px) + 22px)}
 .foot{margin-top:auto;padding-top:18px;font-size:14px;opacity:.6}
 
 .panel{margin:auto;width:min(980px,94vw);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--line);padding:clamp(18px,3vw,34px);backdrop-filter:blur(6px)}
@@ -77,6 +78,11 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
 .seg button.on{background:var(--gold);color:#141005}
 
 /* ---------- HUD ---------- */
+#credit{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px 14px;padding:3px 10px;background:rgba(5,8,18,.72);font:600 12.5px "Barlow Condensed",sans-serif;letter-spacing:.03em;color:rgba(244,246,251,.7);text-transform:uppercase}
+#credit b{color:var(--ink);font-weight:700}
+#credit a{display:inline-flex;align-items:center;gap:4px;color:rgba(244,246,251,.82);text-decoration:none;padding:2px 0}
+#credit a:hover,#credit a:focus-visible{color:var(--gold);outline:none}
+#credit svg{width:12px;height:12px;fill:currentColor}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10}
 .board{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);width:min(860px,96vw);filter:drop-shadow(0 6px 18px rgba(0,0,0,.5))}
 .side-b{display:flex;align-items:stretch;min-height:58px}
@@ -111,7 +117,7 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
 #pinbox .bar.esc i{background:linear-gradient(90deg,#68b8ff,#bfe3ff)}
 #pinbox small{display:block;margin-top:6px;font:700 17px "Barlow Condensed",sans-serif;opacity:.9;text-shadow:0 2px 6px #000}
 
-.hint{position:absolute;bottom:14px;max-width:min(560px,47vw);display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 12px;background:rgba(6,10,22,.78);font:600 15px "Barlow Condensed",sans-serif;letter-spacing:.01em;border-top:3px solid var(--red)}
+.hint{position:absolute;bottom:36px;max-width:min(560px,47vw);display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 12px;background:rgba(6,10,22,.78);font:600 15px "Barlow Condensed",sans-serif;letter-spacing:.01em;border-top:3px solid var(--red)}
 .hint.l{left:14px}.hint.r{right:14px;justify-content:flex-end;border-top-color:var(--blue)}
 .hint .k{white-space:nowrap}.hint .k.off{opacity:.35}
 .hint kbd{font-size:13px;min-width:22px;padding:0 6px}
@@ -135,7 +141,7 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
 .stats{margin:10px auto 0;font-size:15px;opacity:.85;max-width:44ch}
 
 @media (max-width:700px){
- .meters{gap:118px}.hint{max-width:94vw;left:3vw!important;right:auto!important}.hint.r{bottom:64px}
+ .meters{gap:118px}.hint{max-width:94vw;left:3vw!important;right:auto!important}.hint.r{bottom:86px}
  #menu .side{background:rgba(5,8,18,.9)}
 }
 @media (prefers-reduced-motion:reduce){#msg .m{animation-duration:.01s}.mbtn{transition:none}}
@@ -169,6 +175,12 @@ kbd{display:inline-block;min-width:24px;padding:1px 7px;margin:1px 2px 1px 0;bor
 </div>
 
 <!-- MENU -->
+<div id="credit">
+  <span>Hecho por <b>Simón Castaño</b></span>
+  <a href="https://www.instagram.com/simon.castano.r/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ig" d="M12 2.2c3.2 0 3.6 0 4.8.1 3.3.1 4.8 1.7 4.9 4.9.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 3.2-1.7 4.8-4.9 4.9-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-3.3-.1-4.8-1.7-4.9-4.9C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8C2.4 3.9 3.9 2.4 7.2 2.3 8.4 2.2 8.8 2.2 12 2.2zM12 0C8.7 0 8.3 0 7.1.1 2.7.3.3 2.7.1 7.1 0 8.3 0 8.7 0 12s0 3.7.1 4.9c.2 4.4 2.6 6.8 7 7 1.2.1 1.6.1 4.9.1s3.7 0 4.9-.1c4.4-.2 6.8-2.6 7-7 .1-1.2.1-1.6.1-4.9s0-3.7-.1-4.9c-.2-4.4-2.6-6.8-7-7C15.7 0 15.3 0 12 0zm0 5.8a6.2 6.2 0 1 0 0 12.4 6.2 6.2 0 0 0 0-12.4zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.4-11.8a1.4 1.4 0 1 0 0 2.9 1.4 1.4 0 0 0 0-2.9z"/></svg>Artes marciales</a>
+  <a href="https://www.instagram.com/simoncastano_/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ig"/></svg>Profesional</a>
+  <a id="creditLi" href="https://www.linkedin.com/in/simoncastano/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 20.5h-3.6v-5.6c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9v5.7H9.4V9h3.4v1.6c.5-.9 1.6-1.8 3.4-1.8 3.6 0 4.3 2.4 4.3 5.5v6.2zM5.3 7.4a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2zm1.8 13.1H3.6V9h3.5v11.5zM22.2 0H1.8C.8 0 0 .8 0 1.7v20.6c0 .9.8 1.7 1.8 1.7h20.4c1 0 1.8-.8 1.8-1.7V1.7C24 .8 23.2 0 22.2 0z"/></svg>LinkedIn</a>
+</div>
 <div id="menu" class="screen hidden">
   <div class="side">
     <h1 class="title">Lucha libre<span>olímpica</span></h1>
