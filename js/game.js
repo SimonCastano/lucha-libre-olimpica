@@ -133,7 +133,8 @@ class Match {
     this.opts = opts;
     this.mode = opts.mode;
     this.demo = opts.mode === 'demo';
-    this.train = opts.mode === 'train';
+    this.tutor = opts.mode === 'tutor';
+    this.train = opts.mode === 'train' || this.tutor;
     this.f = [new Fighter(0, opts.p[0], opts.ctrl[0]), new Fighter(1, opts.p[1], opts.ctrl[1])];
     this.ref = new Referee();
     this.score = [0, 0]; this.moves = [[], []]; this.lastScorer = -1;
@@ -144,7 +145,7 @@ class Match {
     this.resetCenter();
     for (const f of this.f) { f.tRes = G.poseRes('idle'); f.tPos.y = f.tRes.h; f.snap(); }
     if (!this.demo) {
-      G.ui && G.ui.msg(this.train ? 'Entrenamiento' : 'Periodo 1', this.f[0].info.name + '  vs  ' + this.f[1].info.name, 'gold');
+      if (!this.tutor) G.ui && G.ui.msg(this.train ? 'Entrenamiento' : 'Periodo 1', this.f[0].info.name + '  vs  ' + this.f[1].info.name, 'gold');
     }
   }
   dispose() { for (const f of this.f) f.dispose(); this.ref.dispose(); }
@@ -296,7 +297,11 @@ class Match {
             return;
           }
           if (c.p.a1 && f.stam >= 8) this.beginShot(f, 'double');
-          else if (c.p.a2 && f.stam >= 6) this.beginShot(f, 'single');
+          else if (c.p.a2 && f.stam >= 6) {
+            // con la dirección hacia un lado: pierna por fuera (outside single)
+            const lat = c.mx * Math.cos(face) - c.mz * Math.sin(face);
+            this.beginShot(f, Math.abs(lat) > 0.55 ? 'outside' : 'single', Math.sign(lat));
+          }
           else if (c.p.grab) {
             if (d < 1.3 && o.canTie()) { this.startClinch(f, o); return; }
             f.setState('reach'); f.cd = 0.3;
@@ -307,10 +312,12 @@ class Match {
         case 'wind':
           damp(0.85);
           f.yaw = turn(f.yaw, face, dt * 12);
-          if (f.stT >= (f.kind === 'double' ? 0.14 : 0.08)) { f.setState('shoot'); f.shootDir = face; this.sfx('grunt', f.voice, 0.6); }
+          if (f.stT >= (f.kind === 'double' ? 0.14 : f.kind === 'outside' ? 0.1 : 0.08)) {
+            f.setState('shoot'); f.shootDir = face + (f.kind === 'outside' ? f.shotSide * 0.5 : 0); this.sfx('grunt', f.voice, 0.6);
+          }
           break;
         case 'shoot': {
-          const dur = f.kind === 'double' ? 0.36 : 0.28, vmax = f.kind === 'double' ? 4.7 : 4.1;
+          const dur = f.kind === 'double' ? 0.36 : f.kind === 'outside' ? 0.32 : 0.28, vmax = f.kind === 'double' ? 4.7 : 4.1;
           f.shootDir = turn(f.shootDir, face, dt * 2.5);
           f.yaw = f.shootDir;
           const v = vmax * (1 - 0.55 * f.stT / dur);
@@ -348,8 +355,9 @@ class Match {
       if (Math.hypot(f.x, f.z) > R_MAT) { this.stepOut(f); return; }
     }
   }
-  beginShot(f, kind) {
+  beginShot(f, kind, side) {
     const o = this.other(f);
+    f.shotSide = side || 1;
     f.shotDist = Math.hypot(o.x - f.x, o.z - f.z);
     f.kind = kind; f.setState('wind');
     f.stam -= kind === 'double' ? 10 : 7;
@@ -365,7 +373,9 @@ class Match {
     else if (t === 'ground') this.updateGround(dt, inp);
     else if (t === 'pin') this.updatePin(dt, inp);
     else if (t === 'scramble') this.updateScramble(dt, inp);
+    else if (t === 'leg') this.updateLeg(dt, inp);
   }
+  emit(name, f, extra) { if (this.opts.onEvent) this.opts.onEvent(name, f, extra, this); }
 
   // Contacto de un derribo: ventana para el sprawl
   startContact(A, D, kind) {
@@ -374,7 +384,8 @@ class Match {
     const it = this.inter = { type: 'contact', id: UID++, A, D, kind, t: 0, frame: { x: A.x, z: A.z, yaw }, far,
       grace: far ? 0.55 : kind === 'double' ? 0.13 : 0.08 };
     A.setState('contact');
-    const look = kind === 'double' ? 0.48 : 0.32;
+    this.emit('contact', A, kind);
+    const look = kind === 'double' ? 0.48 : kind === 'outside' ? 0.4 : 0.32;
     if ((D.st === 'sprawl' && this.time - D.sprawlAt <= look) || (this.time - D.sprawlAt <= look * 0.6)) { this.stuff(it); return; }
     D.setState('contact');
     this.sfx('grip');
@@ -387,7 +398,7 @@ class Match {
     if (cd.p.def && it.D.stam > 3) { it.D.sprawlAt = this.time; it.D.stam -= 4; this.stuff(it); return; }
     if (cd.p.a3 && it.D.stam > 8 && !it.uchiTried) { // uchimata
       it.uchiTried = true; it.D.stam -= 8; it.D.bump(1);
-      const p = (it.far ? 0.72 : 0.5) + (it.kind === 'single' ? 0.08 : 0);
+      const p = (it.far ? 0.72 : 0.5) + (it.kind !== 'double' ? 0.08 : 0);
       if (rnd() < p) {
         this.stats[it.D.idx].att++;
         this.startMove('uchimata', it.D, it.A, { x: it.D.x, z: it.D.z, yaw: Math.atan2(it.A.x - it.D.x, it.A.z - it.D.z) });
@@ -402,8 +413,58 @@ class Match {
     it.D.cfg(it.far ? [D0[0] - w * 0.03, D0[1] - 0.06, D0[2] + 0.06, D0[3] - w * 6, D0[4] + 12, D0[5] + w * 5, D0[6], 'sprawl'] : D0, it.frame, 12,
       it.far ? G.blendPose(G.poseRes('dlCaught'), G.poseRes('sprawl'), 0.35) : null);
     if (it.t >= it.grace) {
-      this.stats[it.A.idx].td++;
-      this.startMove(it.kind === 'double' ? 'doubleLeg' : 'singleLeg', it.A, it.D, it.frame);
+      if (it.kind === 'double') { this.stats[it.A.idx].td++; this.startMove('doubleLeg', it.A, it.D, it.frame); }
+      else this.startLeg(it);
+    }
+  }
+  // Pierna levantada (pierna simple o por fuera): forcejeo breve con barras.
+  // Arriba machaca para terminar; el defensor machaca para liberarse o prueba la uchimata.
+  startLeg(c) {
+    const out = c.kind === 'outside';
+    this.inter = { type: 'leg', id: UID++, A: c.A, D: c.D, kind: c.kind, out, frame: c.frame, t: 0,
+      cA: out ? 0.05 : 0.14, cD: 0, uchiTried: false, smp: null };
+    c.A.setState('legA'); c.D.setState('legD');
+    this.sfx('grip'); this.sfx('grunt', c.D.voice, 0.7);
+    this.ui('toast', out ? 'Pierna por fuera: ¡a terminarla!' : '¡Pierna arriba!');
+  }
+  updateLeg(dt, inp) {
+    const it = this.inter, A = it.A, D = it.D, ca = inp[A.idx], cd = inp[D.idx];
+    it.t += dt;
+    const sA = 0.7 + 0.3 * A.stam / 100, sD = 0.7 + 0.3 * D.stam / 100;
+    if (ca.p.a2 || ca.p.a1) { it.cA += (it.out ? 0.095 : 0.12) * sA; A.bump(0.9); D.bump(0.4); A.stam -= 0.6; }
+    if (cd.p.def) { it.cD += (it.out ? 0.16 : 0.13) * sD; D.bump(0.9); A.bump(0.3); D.stam -= 0.6; }
+    it.cA += dt * (it.out ? 0.05 : 0.1);
+    if (cd.p.a3 && !it.uchiTried && D.stam > 8) {
+      it.uchiTried = true; D.stam -= 8; D.bump(1);
+      if (rnd() < (it.out ? 0.66 : 0.56) * sD) {
+        this.stats[D.idx].att++;
+        this.ui('toast', '¡Uchimata desde la pierna!');
+        this.startMove('uchimata', D, A, { x: D.x, z: D.z, yaw: Math.atan2(A.x - D.x, A.z - D.z) });
+        return;
+      }
+      this.ui('toast', 'No entra la uchimata'); it.cA += 0.15;
+    }
+    const timeUp = it.t >= 1.6;
+    if (it.cA >= 1 || (timeUp && it.cA >= it.cD)) {
+      this.stats[A.idx].td++;
+      this.startMove(it.out ? 'outsideSingle' : 'singleLeg', A, D, it.frame);
+      return;
+    }
+    if (it.cD >= 1 || timeUp) {
+      this.ui('toast', '¡Libera la pierna!'); this.sfx('grunt', D.voice, 0.8);
+      this.emit('legFree', D);
+      A.stam -= 4; this.toNeutral(true); A.cd = 0.5;
+      return;
+    }
+    // visual: el atacante sostiene la pierna y el defensor salta en un pie; tiemblan al forcejear
+    it.smp = G.sampleMove(G.MOVES[it.out ? 'outsideSingle' : 'singleLeg'], 0.3, it.smp);
+    const w = Math.sin(it.t * 23), lean = clamp(it.cA - it.cD, -1, 1);
+    for (const k of ['a', 'd']) {
+      const f = k === 'a' ? A : D, s = it.smp[k];
+      toWorld(it.frame, s.p.x + w * 0.025 * (k === 'a' ? 1 : -1), s.p.y - 0.03 * f.jolt, s.p.z + lean * 0.06 * (k === 'a' ? 1 : 1.3), f.tPos);
+      rootQuat([s.r[0] + w * 5 * (k === 'a' ? 1 : -1), s.r[1] + (k === 'd' ? lean * 8 : 0), s.r[2], s.r[3]], it.frame.yaw, f.tQuat);
+      f.tRes = s.pose; f.kRoot = 12; f.kPose = 14;
+      f.x = f.tPos.x; f.z = f.tPos.z;
     }
   }
   stuff(it) {
@@ -412,6 +473,7 @@ class Match {
     const fr = { x: D.x, z: D.z, yaw: Math.atan2(A.x - D.x, A.z - D.z) };
     this.inter = { type: 'scramble', id: UID++, top: D, bot: A, frame: fr, t: 0 };
     D.setState('scrTop'); A.setState('scrBot');
+    this.emit('sprawl', D);
     this.sfx('slam', 0.5); this.sfx('grunt', D.voice, 0.8);
     this.ui('toast', '¡Sprawl!');
     if (!this.demo) AU().ooh();
@@ -428,7 +490,7 @@ class Match {
       const dd = (cb.mx * lat.x + cb.mz * lat.z) * s.side;
       if (dd > 0.5) { s.base += dt; bot.bump(0.4); } else if (dd < -0.5) s.base -= dt * 0.6;
       if (s.t >= 0.5) {
-        if (s.base >= 0.1) { this.ui('toast', '¡Hace base!'); this.sfx('grip'); bot.bump(1); it.setup = null; it.cd = 0.6; it.t = Math.min(it.t, 1.4); }
+        if (s.base >= 0.1) { this.ui('toast', '¡Hace base!'); this.emit('base', bot); this.sfx('grip'); bot.bump(1); it.setup = null; it.cd = 0.6; it.t = Math.min(it.t, 1.4); }
         else if (s.base < -0.05 || rnd() < 0.78 * (0.7 + 0.3 * top.stam / 100)) {
           this.startMove(s.side > 0 ? 'cocodriloR' : 'cocodrilo', top, bot, it.frame); return;
         } else { this.ui('toast', 'Resiste'); it.setup = null; it.cd = 0.6; }
@@ -463,6 +525,7 @@ class Match {
     this.inter = { type: 'move', id: UID++, def, A, D, frame: { x: frame.x, z: frame.z, yaw: frame.yaw }, t: 0, fired: 0, smp: null, awarded: false };
     A.setState('move'); D.setState('move');
     A.activity();
+    this.emit('move', def.scorer === 'd' ? D : A, key);
     A.stam -= def.big ? 12 : 6;
     D.stam -= def.big ? 8 : 4;
   }
@@ -532,6 +595,7 @@ class Match {
       grip: [1, 1], t: 0, setup: null, brk: [0, 0], pumAt: [-9, -9], blockAt: [-9, -9], cd: [0.3, 0.3] };
     a.setState('clinch'); b.setState('clinch');
     a.activity();
+    this.emit('clinch', a);
     this.sfx('grip');
     return it;
   }
@@ -588,6 +652,7 @@ class Match {
             this.startMove('throwCounter', A, D, { x: A.x, z: A.z, yaw: A.yaw });
           } else {
             this.ui('toast', '¡Bloqueado!');
+            this.emit('block', D);
             this.sfx('grip');
             this.toNeutral(true); A.setState('stagger');
           }
@@ -617,6 +682,7 @@ class Match {
       it.grip[k] = Math.min(3, g);
     }
     it.pumAt[k] = this.time;
+    this.emit('grip', f, it.grip[k]);
   }
   tryThrow(f, o, kind, need) {
     const it = this.inter;
@@ -650,7 +716,7 @@ class Match {
       it.lastDef = this.time;
     }
     it.esc = Math.max(0, it.esc - dt * 0.12);
-    if (it.esc >= 1) { this.ui('toast', 'Se escapa y se levanta'); this.toNeutral(true); return; }
+    if (it.esc >= 1) { this.ui('toast', 'Se escapa y se levanta'); this.emit('escape', bot); this.toNeutral(true); return; }
     if (!s && cb.p.a1 && bot.cdSwitch <= 0 && it.t > 0.4) {
       bot.cdSwitch = 1.6; bot.stam -= 6; bot.bump(1);
       if (rnd() < 0.18 * (1.3 - 0.6 * top.stam / 100)) { this.startMove('switchRev', bot, top, it.frame); return; }
@@ -676,7 +742,7 @@ class Match {
         const dd = (cb.mx * lat.x + cb.mz * lat.z) * s.side;
         if (dd > 0.5) { s.base += dt; if (s.t < 0.5) bot.bump(0.4); } else if (dd < -0.5) s.base -= dt * 0.6;
         if (s.t >= 0.5) {
-          if (s.base >= 0.1) { go = false; this.ui('toast', '¡Hace base!'); }
+          if (s.base >= 0.1) { go = false; this.ui('toast', '¡Hace base!'); this.emit('base', bot); }
           else { go = rnd() < (s.base < -0.05 ? 1 : 0.8 * (0.7 + 0.3 * top.stam / 100) * decay); if (!go) this.ui('toast', 'Resiste'); }
         }
       } else if (s.kind === 'halfNelson') {
@@ -684,8 +750,8 @@ class Match {
         if (ct.p.a3 || ct.p.a1 || ct.p.a2) { s.cA += 0.11 * (0.7 + 0.3 * top.stam / 100); top.bump(0.7); }
         s.cA += dt * 0.08 * decay;
         if (s.cA >= 1) go = true;
-        else if (s.cD >= 1) { go = false; this.ui('toast', '¡Resiste la media nelson!'); }
-        else if (s.t >= 1.4) { go = s.cA > s.cD; if (!go) this.ui('toast', '¡Resiste la media nelson!'); }
+        else if (s.cD >= 1) { go = false; this.ui('toast', '¡Resiste la media nelson!'); this.emit('resist', bot); }
+        else if (s.t >= 1.4) { go = s.cA > s.cD; if (!go) { this.ui('toast', '¡Resiste la media nelson!'); this.emit('resist', bot); } }
       } else if (s.t >= 0.34) {
         if (s.blocked) { go = false; this.ui('toast', '¡Bloqueado!'); }
         else { go = rnd() < 0.48 * (0.7 + 0.3 * top.stam / 100) * (1.15 - 0.3 * bot.stam / 100) * decay; if (!go) this.ui('toast', 'Resiste'); }
@@ -697,7 +763,7 @@ class Match {
       }
       if (go === false) { this.sfx('grip'); it.cd = 0.7; it.esc += 0.12; it.setup = null; bot.bump(1); }
     }
-    if (it.t > 5.5 && !it.setup) { this.ui('toast', '¡Arriba! De pie'); this.sfx('whistle'); this.toNeutral(true); return; }
+    if (it.t > (this.tutor ? 30 : 5.5) && !it.setup) { this.ui('toast', '¡Arriba! De pie'); this.sfx('whistle'); this.toNeutral(true); return; }
     if (Math.hypot(it.frame.x, it.frame.z) > R_MAT + 0.25) { this.sfx('whistle'); this.ui('toast', 'Fuera: al centro'); this.toNeutral(true); this.stopReset(1.0); return; }
     // visual
     const S = G.STD.ground;
@@ -742,13 +808,14 @@ class Match {
     if (it.t > 0.4) it.prog += dt * 0.36 * (0.75 + 0.25 * top.stam / 100);
     if (it.esc >= 1) {
       this.ui('toast', '¡Puente y se da la vuelta!');
+      this.emit('bridge', bot);
       this.sfx('grunt', bot.voice, 1);
       this.startGround(top, bot, { x: it.frame.x, z: it.frame.z, yaw: it.frame.yaw });
       this.inter.cd = 0.8;
       return;
     }
     if (it.prog >= 1) {
-      if (this.train) { this.ui('msg', '¡Tocado!', 'Así se gana por caída', 'gold'); this.sfx('whistle', true); this.stopReset(1.6); return; }
+      if (this.train) { this.ui('msg', '¡Tocado!', 'Así se gana por caída', 'gold'); this.sfx('whistle', true); this.emit('fall', top); this.stopReset(1.6); return; }
       this.endMatch(top.idx, 'fall');
       return;
     }

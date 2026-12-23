@@ -43,11 +43,12 @@ G.startMatch = function (cfg) {
     ctrl = [new G.HumanCtrl('p1', pads > 0 ? 0 : null), new G.HumanCtrl('p2', pads > 1 ? 1 : null)];
   } else {
     p = [{ name: 'Tú', country: 'Esquina roja', look: G.PLAYER_LOOK, voice: 1.08 }, { name: cfg.opp.name, country: cfg.opp.country, look: cfg.opp.look, voice: cfg.opp.voice }];
-    ctrl = [new G.HumanCtrl('solo', pads > 0 ? 0 : null), new G.AICtrl(cfg.level)];
+    ctrl = [new G.HumanCtrl('solo', pads > 0 ? 0 : null), cfg.mode === 'tutor' ? new G.TutorCtrl() : new G.AICtrl(cfg.level)];
   }
   match = new G.Match({
     mode: cfg.mode, p, ctrl, period: G.ui.save.opts.period,
-    onEnd: m => G.ui.result(m, cfg)
+    onEnd: m => G.ui.result(m, cfg),
+    onEvent: cfg.onEvent
   });
   G.inMatch = true;
   G.ui.show(null);
@@ -56,6 +57,7 @@ G.startMatch = function (cfg) {
   G.audio.playSong('match');
   G.audio.crowd(1);
   canvas.focus({ preventScroll: true });
+  if (cfg.onStart) cfg.onStart(match);
 };
 
 G.toMenu = function () {

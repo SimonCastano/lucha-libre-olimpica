@@ -28,12 +28,16 @@ G.PLAYER_LOOK = { suit: RED, skin: 0xb9805a, hair: 0x14100c, build: 1.02 };
 G.P2_LOOK = { suit: BLUE, skin: 0xe0ac85, hair: 0x3b2414, build: 1.02 };
 
 /* ---------- Guardado ---------- */
-UI.save = { ladder: 0, opts: { music: 55, sfx: 85, period: 120, cam: 'auto', q: G.touch ? 'low' : 'high' } };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) { UI.save.ladder = s.lad13 | 0; Object.assign(UI.save.opts, s.opts || {}); } } catch (e) { /* sin almacenamiento */ }
-UI.persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ lad13: UI.save.ladder, opts: UI.save.opts })); } catch (e) { /* ignorado */ } };
+UI.save = { ladder: 0, beaten: [], opts: { music: 55, sfx: 85, period: 120, cam: 'auto', q: G.touch ? 'low' : 'high' } };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) {
+  UI.save.ladder = s.lad13 | 0; Object.assign(UI.save.opts, s.opts || {});
+  // rivales vencidos (antes solo se guardaba cuántos en orden)
+  UI.save.beaten = Array.isArray(s.bt13) ? s.bt13.filter(i => i >= 0 && i < 13) : Array.from({ length: Math.min(13, UI.save.ladder) }, (_, i) => i);
+} } catch (e) { /* sin almacenamiento */ }
+UI.persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ lad13: UI.save.ladder, bt13: UI.save.beaten, opts: UI.save.opts })); } catch (e) { /* ignorado */ } };
 
 /* ---------- Pantallas ---------- */
-const SCREENS = ['menu', 'ladder', 'quick', 'controls', 'options', 'pause', 'result'];
+const SCREENS = ['menu', 'ladder', 'quick', 'tutor', 'controls', 'options', 'pause', 'result'];
 let backTo = 'menu';
 UI.show = function (name) {
   for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name);
@@ -55,7 +59,12 @@ UI.init = function () {
   document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => { G.audio.click(); go(b.dataset.go); }));
   document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { G.audio.click(); UI.show(backTo); if (backTo === 'pause') renderControls(); }));
   $('ladderGo').addEventListener('click', () => { G.audio.click(); startLadder(); });
-  $('ladderReset').addEventListener('click', () => { UI.save.ladder = 0; UI.persist(); renderLadder(); });
+  $('ladderReset').addEventListener('click', () => { UI.save.ladder = 0; UI.save.beaten = []; UI.selRung = null; UI.persist(); renderLadder(); });
+  $('ladderList').addEventListener('click', e => {
+    const r = e.target.closest('[data-rung]'); if (!r) return;
+    G.audio.click(); UI.selRung = +r.dataset.rung; renderLadder();
+  });
+  $('ladderList').addEventListener('dblclick', e => { if (e.target.closest('[data-rung]')) startLadder(); });
   $('pResume').addEventListener('click', () => G.setPaused(false));
   $('pControls').addEventListener('click', () => { backTo = 'pause'; renderControls(); UI.show('controls'); });
   $('pQuit').addEventListener('click', () => { G.setPaused(false, true); G.toMenu(); });
@@ -124,21 +133,28 @@ function go(where) {
   else if (where === 'quick') UI.show('quick');
   else if (where === 'duo') G.startMatch({ mode: 'duo', kind: 'duo' });
   else if (where === 'train') G.startMatch({ mode: 'train', kind: 'train', level: 0, opp: { name: 'Compañero', country: 'Entrenamiento', look: { suit: BLUE, skin: 0xd6a07a, hair: 0x241811 } } });
+  else if (where === 'tutor') G.tutor.openList();
   else if (where === 'controls') { renderControls(); UI.show('controls'); }
   else if (where === 'options') UI.show('options');
 }
 
+// Cualquier rival se puede elegir; los vencidos llevan una marca
+const isBeaten = i => UI.save.beaten.includes(i);
+const firstOpen = () => { for (let i = 0; i < G.ROSTER.length; i++) if (!isBeaten(i)) return i; return G.ROSTER.length - 1; };
 function renderLadder() {
-  const n = UI.save.ladder;
+  if (UI.selRung == null) UI.selRung = firstOpen();
+  const sel = UI.selRung, nb = UI.save.beaten.length;
   $('ladderList').innerHTML = G.ROSTER.map((r, i) => {
-    const cls = i < n ? 'done' : i === n ? 'next' : 'lock';
-    const tag = i < n ? 'Ganado' : i === n ? 'Siguiente' : 'Bloqueado';
-    return `<div class="rung ${cls}"><div class="lv">${i + 1}</div><div><b>${esc(r.name)}</b><span>Nivel ${r.lv} · ${G.AI_LEVELS[r.lv].name}</span></div><i>${tag}</i></div>`;
+    const done = isBeaten(i);
+    const cls = (done ? 'done' : '') + (i === sel ? ' sel' : '');
+    const tag = done ? '✓ Ganado' : i === firstOpen() ? 'Siguiente' : '';
+    return `<button class="rung ${cls}" data-rung="${i}" aria-pressed="${i === sel}"><div class="lv">${done ? '✓' : i + 1}</div><div><b>${esc(r.name)}</b><span>Nivel ${r.lv} · ${G.AI_LEVELS[r.lv].name}</span></div><i>${tag}</i></button>`;
   }).join('');
-  $('ladderGo').textContent = n >= G.ROSTER.length ? 'Defender el título' : 'Luchar';
+  $('ladderProg').textContent = nb >= G.ROSTER.length ? '¡Venciste a los 13! Eres el campeón del club.' : `Vencidos: ${nb} de ${G.ROSTER.length}. Toca un rival para elegirlo.`;
+  $('ladderGo').textContent = 'Luchar contra ' + G.ROSTER[sel].name.split(' ')[0] + (isBeaten(sel) ? ' (revancha)' : '');
 }
 function startLadder() {
-  const n = Math.min(UI.save.ladder, G.ROSTER.length - 1);
+  const n = UI.selRung == null ? firstOpen() : UI.selRung;
   const opp = G.ROSTER[n];
   G.startMatch({ mode: 'solo', kind: 'ladder', level: opp.lv, opp, rung: n });
 }
@@ -151,6 +167,7 @@ function renderControls() {
     ['Moverse / empujar', kb([s.up[0], s.left[0], s.down[0], s.right[0]])],
     ['Doble pierna · <i>en agarre:</i> lanzamiento de brazo', kb(s.a1)],
     ['Pierna simple · <i>en agarre:</i> cadera', kb(s.a2)],
+    ['Pierna por fuera: pierna simple + dirección hacia un lado', kb(s.a2)],
     ['Agarre · <i>en agarre:</i> mejorar el agarre', kb(s.grab)],
     ['Finta · <i>en agarre:</i> suplex · <i>contra:</i> uchimata / suplex de espaldas', kb(s.a3)],
     ['Sprawl / bloquear / escapar', kb(s.def)]
@@ -159,6 +176,7 @@ function renderControls() {
       <tr><td>Moverse / empujar</td><td>Joystick: toca y arrastra en la mitad izquierda</td></tr>
       <tr><td>Doble pierna · <i>en agarre:</i> brazo</td><td><kbd>A</kbd></td></tr>
       <tr><td>Pierna simple · <i>en agarre:</i> cadera</td><td><kbd>B</kbd></td></tr>
+      <tr><td>Pierna por fuera</td><td>joystick hacia un lado + <kbd>B</kbd></td></tr>
       <tr><td>Finta · <i>en agarre:</i> suplex · <i>contra:</i> uchimata / suplex de espaldas</td><td><kbd>C</kbd></td></tr>
       <tr><td>Agarre · <i>en agarre:</i> mejorar el agarre</td><td><kbd>Agarre</kbd></td></tr>
       <tr><td>Sprawl / bloquear / escapar</td><td><kbd>Def</kbd></td></tr>
@@ -189,6 +207,8 @@ function renderControls() {
     <div><h3>Contraataques</h3><table>
       <tr><td>Te lanzan cadera: cuando te da la espalda</td><td>suplex de espaldas (+4)</td></tr>
       <tr><td>Te atacan las piernas</td><td>sprawl o uchimata (+4)</td></tr>
+      <tr><td>Te levantan una pierna: forcejeo con barras (machaca sprawl) o uchimata</td><td>sprawl / finta</td></tr>
+      <tr><td>Levantas la pierna del rival: machaca para terminar el derribo</td><td>pierna simple</td></tr>
       <tr><td>Tras tu sprawl (front headlock): cocodrilo / corbata al lado (+2)</td><td>finta + dirección</td></tr>
       <tr><td>Derribo desde lejos: hay forcejeo, tiempo extra para defender</td><td></td></tr>
       <tr><td>Retroceder sin atacar: aviso y luego periodo de actividad (30 s)</td><td></td></tr></table></div>
@@ -226,6 +246,8 @@ UI.setupHud = function (m) {
   hudEls.pR = $('mR').querySelectorAll('.pas i'); hudEls.pB = $('mB').querySelectorAll('.pas i');
   $('hintR').classList.toggle('hidden', m.mode !== 'duo');
   $('tip').classList.toggle('hidden', m.mode !== 'train');
+  if (G.tutor) G.tutor.show(!!m.tutor);
+  $('hud').classList.toggle('tutor', !!m.tutor);
   UI.lastHint = ['', ''];
   UI.tipIdx = -1; UI.tipT = 0;
   UI.camLabel();
@@ -255,7 +277,7 @@ function hintsFor(m, i) {
   const mv = c.scheme === 'p2' ? '←↑↓→' : G.touch ? 'Joystick' : 'WASD';
   if (!it) {
     if (o.st === 'whiff') return [[K('a1'), '¡Pasar a la espalda!', 1, 'a1']];
-    return [[mv, 'Moverse', 1, 'mv'], [K('a1'), 'Doble pierna', 1, 'a1'], [K('a2'), 'Pierna simple', 1, 'a2'], [K('grab'), 'Agarre', 1, 'grab'], [K('a3'), 'Finta', 1, 'a3'], [K('def'), 'Sprawl', 1, 'def']];
+    return [[mv, 'Moverse', 1, 'mv'], [K('a1'), 'Doble pierna', 1, 'a1'], [K('a2'), 'Pierna simple', 1, 'a2'], [K('a2') + ' + lado', 'Pierna por fuera', 1, 'a2x'], [K('grab'), 'Agarre', 1, 'grab'], [K('a3'), 'Finta', 1, 'a3'], [K('def'), 'Sprawl', 1, 'def']];
   }
   if (it.type === 'clinch') {
     const g = it.grip[f.idx];
@@ -281,6 +303,10 @@ function hintsFor(m, i) {
     if (it.top === f) return [[K('a1'), '¡Pasar a la espalda!', 1, 'a1'], [K('a3') + ' + ' + mv, 'Cocodrilo al lado', 1, 'a3']];
     if (it.setup) return [[UI.arrowFor(G.latAxis(it.frame), it.setup.side), '¡HAZ BASE HACIA ESE LADO!', 1, 'mv']];
     return [[K('def'), 'Recuperar posición', 1, 'def']];
+  }
+  if (it.type === 'leg') {
+    if (it.A === f) return [[K('a2'), '¡MACHACA: termina el derribo!', 1, 'a2']];
+    return [[K('def'), '¡MACHACA: libera la pierna!', 1, 'def'], [K('a3'), 'Uchimata', !it.uchiTried, 'a3']];
   }
   if (it.type === 'contact') {
     if (it.D === f) return [[K('def'), '¡SPRAWL!', 1, 'def'], [K('a3'), 'Uchimata', 1, 'a3']];
@@ -334,6 +360,8 @@ function statusBox(m) {
       html = `<b>Cocodrilo <em>${arrow}</em></b>` + bar(col(it.bot), it.setup.base / 0.1, 'Base');
     } else if (it.type === 'scramble') {
       html = `<b>Front headlock</b>`;
+    } else if (it.type === 'leg') {
+      html = `<b>${it.out ? 'Pierna por fuera' : 'Pierna arriba'}</b>` + bar(col(it.A), it.cA, 'Derribo') + bar(col(it.D), it.cD, 'Libera');
     } else if (it.type === 'contact' && it.far) {
       html = `<b>¡Forcejeo!</b>` + bar(col(it.A), it.t / it.grace, 'Derribo');
     } else if (it.type === 'clinch' && it.setup) {
@@ -348,7 +376,8 @@ function statusBox(m) {
 UI.update = function (m, dt) {
   if (!m || m.demo) return;
   $('clk').textContent = m.train ? '∞' : fmt(m.clock);
-  $('per').textContent = m.train ? 'Entrenamiento' : m.phase === 'break' ? 'Descanso'
+  if (m.tutor && G.tutor) G.tutor.update(m, dt);
+  $('per').textContent = m.tutor ? 'Tutorial' : m.train ? 'Entrenamiento' : m.phase === 'break' ? 'Descanso'
     : m.actPer ? `Actividad ${m.f[m.actPer.idx].info.name.split(' ')[0]} ${Math.ceil(m.actPer.t)}s` : 'Periodo ' + m.period;
   hudEls.sR.textContent = m.score[0]; hudEls.sB.textContent = m.score[1];
   hudEls.stR.style.width = m.f[0].stam + '%'; hudEls.stB.style.width = m.f[1].stam + '%';
@@ -397,9 +426,12 @@ UI.result = function (m, cfg) {
   const method = { fall: 'por tocado', tech: 'por superioridad técnica', points: 'por puntos', criteria: 'por criterios de desempate' }[m.result.method];
   let champion = false;
   if (cfg.kind === 'ladder' && youWin) {
-    if (cfg.rung >= UI.save.ladder) UI.save.ladder = cfg.rung + 1;
+    const before = UI.save.beaten.length;
+    if (!UI.save.beaten.includes(cfg.rung)) UI.save.beaten.push(cfg.rung);
+    UI.save.ladder = Math.max(UI.save.ladder, cfg.rung + 1);
     UI.persist();
-    if (cfg.rung === G.ROSTER.length - 1) { title = '¡Campeón!'; champion = true; }
+    if (before < G.ROSTER.length && UI.save.beaten.length === G.ROSTER.length) { title = '¡Campeón del club!'; champion = true; }
+    UI.selRung = firstOpen();
   }
   $('resTitle').textContent = title;
   $('resTitle').style.color = m.mode === 'duo' ? (w === 0 ? '#ff5a6c' : '#6c9dff') : (youWin ? 'var(--gold)' : '#c9cfdc');
@@ -409,8 +441,9 @@ UI.result = function (m, cfg) {
   $('resStats').textContent = solo ? `Tus ataques: ${s.att} · derribos: ${s.td} · proyecciones: ${s.thr} · exposiciones: ${s.exp}` : '';
   const btns = [];
   if (cfg.kind === 'ladder') {
-    if (youWin && !champion) btns.push(['Siguiente rival', () => { const n = UI.save.ladder; G.startMatch({ mode: 'solo', kind: 'ladder', level: G.ROSTER[n].lv, opp: G.ROSTER[n], rung: n }); }]);
-    else btns.push([youWin ? 'Defender el título' : 'Revancha', () => G.startMatch(cfg)]);
+    if (youWin && UI.save.beaten.length < G.ROSTER.length) btns.push(['Siguiente rival', () => { const n = firstOpen(); G.startMatch({ mode: 'solo', kind: 'ladder', level: G.ROSTER[n].lv, opp: G.ROSTER[n], rung: n }); }]);
+    else btns.push([youWin ? 'Revancha' : 'Revancha', () => G.startMatch(cfg)]);
+    btns.push(['Elegir rival', () => { G.toMenu(); renderLadder(); UI.show('ladder'); }]);
   } else btns.push(['Revancha', () => G.startMatch(cfg)]);
   btns.push(['Menú', () => G.toMenu()]);
   $('resBtns').innerHTML = btns.map((b, i) => `<button class="btn ${i ? 'ghost' : ''}" data-i="${i}">${esc(b[0])}</button>`).join('');

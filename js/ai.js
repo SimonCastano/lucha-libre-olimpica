@@ -46,6 +46,7 @@ class AICtrl {
       else if (it.type === 'pin') this.mash(o, it.bot === me ? L.mash * 1.25 : L.mash * 0.5, it.bot === me ? 'def' : 'a1');
       else if (it.type === 'scramble') this.scramble(m, me, op, o, it);
       else if (it.type === 'contact') this.contact(m, me, op, o, it);
+      else if (it.type === 'leg') this.leg(m, me, op, o, it);
     }
     return o;
   }
@@ -82,6 +83,8 @@ class AICtrl {
     const len = Math.hypot(mx, mz);
     if (len > 1) { mx /= len; mz /= len; }
     o.mx = mx * (L.aggr > 0 ? 0.85 : 0.35); o.mz = mz * (L.aggr > 0 ? 0.85 : 0.35);
+    // a veces la pierna simple es por fuera: se entra moviéndose hacia un lado
+    if (o.p.a2 && rnd() < 0.35) { o.mx = -uz * this.circ; o.mz = ux * this.circ; }
 
     if (!think || L.aggr <= 0 || me.stam < 18) return;
     // Castigar un sprawl en recuperación
@@ -171,6 +174,13 @@ class AICtrl {
       if (s && this.baseDir && m.time >= this.baseAt) { o.mx = lat.x * this.baseDir; o.mz = lat.z * this.baseDir; return; }
       if (!s && this.once('sb' + it.id) && rnd() < 0.5 + L.block * 0.4) this.press('def', 0.25 + L.react * 2 * rnd());
     }
+  }
+  leg(m, me, op, o, it) {
+    const L = this.L;
+    if (it.D === me) {
+      if (this.once('lg' + it.id) && rnd() < L.counter * 1.6) this.press('a3', 0.15 + L.react * rnd());
+      this.mash(o, L.mash * (it.out ? 1 : 0.85), 'def');
+    } else this.mash(o, L.mash * 0.9, 'a2');
   }
   contact(m, me, op, o, it) {
     // sprawl de último momento

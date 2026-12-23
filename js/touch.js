@@ -54,7 +54,7 @@ function setStick(x, y) {
 zone.addEventListener('pointerdown', e => {
   if (stickId !== null) return;
   e.preventDefault();
-  stickId = e.pointerId; zone.setPointerCapture(e.pointerId);
+  stickId = e.pointerId; try { zone.setPointerCapture(e.pointerId); } catch (er) { /* sin captura */ }
   const zr = zone.getBoundingClientRect();
   cx = Math.min(Math.max(e.clientX, zr.left + R + 8), zr.right - R - 8);
   cy = Math.min(Math.max(e.clientY, zr.top + R + 8), zr.bottom - R - 8);

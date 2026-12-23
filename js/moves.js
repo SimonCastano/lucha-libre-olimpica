@@ -42,6 +42,16 @@ M.singleLeg = {
   ]
 };
 
+// Pierna por fuera (outside single): se entra por el lado; espejo de la pierna simple
+M.outsideSingle = (function () {
+  const m = s => [-s[0], s[1], s[2], -s[3], s[4], -s[5], -s[6], s[7]];
+  return {
+    label: 'Pierna por fuera', pts: 2, dur: 1.35,
+    end: { type: 'ground', top: 'a', at: [-0.5, 1.1], yaw: -25 },
+    kf: M.singleLeg.kf.map(k => Object.assign({}, k, { a: m(k.a), d: m(k.d) }))
+  };
+})();
+
 M.goBehind = {
   label: 'Pasada a la espalda', pts: 2, dur: 0.95,
   end: { type: 'ground', top: 'a', at: [0, 0.8], yaw: 180 },
